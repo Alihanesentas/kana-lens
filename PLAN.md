@@ -4,7 +4,7 @@ Cycle: write a failing test → write the least code that passes it → refactor
 
 - [x] 0. Setup: TypeScript, Vite, Vitest
 - [x] 1. Script detection: hiragana / katakana / kanji
-- [ ] 2. Group text by script
+- [x] 2. Group text by script
 - [ ] 3. Split into words (kuromoji)
 - [ ] 4. Pronunciation (romaji)
 - [ ] 5. Translation (target language not chosen yet)
