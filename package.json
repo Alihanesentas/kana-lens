@@ -9,8 +9,13 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
+    "@types/kuromoji": "^0.1.3",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "kuromoji": "^0.1.2"
   }
 }
