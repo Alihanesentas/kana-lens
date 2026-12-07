@@ -60,3 +60,13 @@ describe("toRomaji", () => {
     expect(letters.filter((c) => !/^[a-z]+$/.test(toRomaji(c)))).toEqual([]);
   });
 });
+
+describe("toRomaji edge cases", () => {
+  test.each([
+    ["っっか", "kka"],
+    ["っあ", "a"],
+    ["んー", "nー"],
+  ])("%s → %s", (kana, expected) => {
+    expect(toRomaji(kana)).toBe(expected);
+  });
+});

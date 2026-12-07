@@ -19,11 +19,35 @@ function toWord(token: kuromoji.IpadicFeatures): Word {
   return { surface, base, reading, romaji: toRomaji(spoken) };
 }
 
+// A verb or adjective cut after a small tsu (行っ + た) is one spoken word.
+function joinCutWords(tokens: kuromoji.IpadicFeatures[]): kuromoji.IpadicFeatures[] {
+  const joined: kuromoji.IpadicFeatures[] = [];
+  for (const token of tokens) {
+    const last = joined.at(-1);
+    if (last?.reading?.endsWith("ッ") && ["動詞", "形容詞", "助動詞"].includes(last.pos)) {
+      joined[joined.length - 1] = {
+        ...last,
+        surface_form: last.surface_form + token.surface_form,
+        reading: last.reading + (token.reading ?? token.surface_form),
+        pronunciation: undefined,
+      };
+    } else {
+      joined.push(token);
+    }
+  }
+  return joined;
+}
+
 export function loadWordSplitter(dicPath: string): Promise<(text: string) => Word[]> {
   return new Promise((resolve, reject) => {
     kuromoji.builder({ dicPath }).build((error, tokenizer) => {
       if (error) reject(error);
-      else resolve((text) => tokenizer.tokenize(text).map(toWord));
+      else {
+        resolve((text) => {
+          const tokens = tokenizer.tokenize(text).filter((t) => t.surface_form.trim() !== "");
+          return joinCutWords(tokens).map(toWord);
+        });
+      }
     });
   });
 }

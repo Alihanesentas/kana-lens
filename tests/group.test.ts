@@ -38,3 +38,18 @@ describe("groupByScript", () => {
     expect(pairs("が")).toEqual([["が", "hiragana"]]);
   });
 });
+
+describe("groupByScript edge cases", () => {
+  test("treats blank text and line breaks as other", () => {
+    expect(pairs("   ")).toEqual([["   ", "other"]]);
+    expect(pairs("猫\n犬")).toEqual([
+      ["猫", "kanji"],
+      ["\n", "other"],
+      ["犬", "kanji"],
+    ]);
+  });
+
+  test("keeps half-width and full-width katakana together", () => {
+    expect(pairs("ｱア")).toEqual([["ｱア", "katakana"]]);
+  });
+});

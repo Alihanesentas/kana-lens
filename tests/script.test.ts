@@ -41,3 +41,19 @@ describe("scriptOf", () => {
     expect(() => scriptOf(input)).toThrow("single character");
   });
 });
+
+describe("scriptOf at range edges", () => {
+  test.each([
+    // last characters of the kanji extension blocks
+    ["\u{4DBF}", "kanji"],
+    ["\u{2A6DF}", "kanji"],
+    // just outside the ranges
+    ["\u{3040}", "other"],
+    ["\u{3097}", "other"],
+    ["\u{3100}", "other"],
+    ["\u{4DC0}", "other"],
+    ["\u{A000}", "other"],
+  ])("%s → %s", (char, expected) => {
+    expect(scriptOf(char)).toBe(expected);
+  });
+});

@@ -42,3 +42,30 @@ describe("splitting into words", () => {
     expect(split("xyz")[0]).toMatchObject({ surface: "xyz", base: "xyz", romaji: "xyz" });
   });
 });
+
+describe("splitting edge cases", () => {
+  test("rejects when the dictionary cannot be loaded", async () => {
+    await expect(loadWordSplitter("no/such/folder")).rejects.toThrow();
+  });
+
+  test("does not count blank space or line breaks as words", () => {
+    expect(split("  \n　")).toEqual([]);
+    expect(split("猫 犬").map((w) => w.surface)).toEqual(["猫", "犬"]);
+  });
+
+  test("handles long text", () => {
+    expect(split("猫が好き。".repeat(1000))).toHaveLength(4000);
+  });
+
+  test.each([
+    ["行った", "行く", "itta"],
+    ["待って", "待つ", "matte"],
+    ["高かった", "高い", "takakatta"],
+  ])("keeps %s whole so the doubled consonant is read", (text, base, romaji) => {
+    expect(split(text)).toMatchObject([{ surface: text, base, romaji }]);
+  });
+
+  test("does not join an exclamation ending in っ with the next word", () => {
+    expect(split("あっ猫").map((w) => w.surface)).toEqual(["あっ", "猫"]);
+  });
+});
