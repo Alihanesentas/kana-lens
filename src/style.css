@@ -1,0 +1,7 @@
+body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+textarea { width: 100%; box-sizing: border-box; font-size: 1.25rem; padding: 0.5rem; }
+section { display: grid; gap: 0.75rem; }
+article { border: 1px solid #ccc; border-radius: 0.5rem; padding: 0.75rem 1rem; }
+h2, p, ul { margin: 0.25rem 0; }
+.script, .empty { color: #666; font-size: 0.875rem; }
+.romaji { font-weight: 600; }

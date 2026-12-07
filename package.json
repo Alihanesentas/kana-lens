@@ -6,11 +6,13 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dictionary": "node scripts/build-dictionary.mjs"
   },
   "devDependencies": {
     "@types/kuromoji": "^0.1.3",
     "@types/node": "^26.6.11",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^4.1.12"
