@@ -20,6 +20,7 @@ const word = (surface: string, reading: string, base = surface) => ({
   base,
   reading,
   romaji: "",
+  pos: "名詞",
 });
 
 describe("looking up a word", () => {
@@ -49,5 +50,27 @@ describe("looking up a word", () => {
 
   test("falls back to the written form when the dictionary form is missing", () => {
     expect(lookup(word("雲", "クモ", "unknown"))).toEqual([cloud]);
+  });
+});
+
+describe("looking up particles and auxiliaries", () => {
+  const feather = entry(["羽"], ["は"], "feather");
+  const topic = { ...entry([], ["は"], "topic marker", "tooth"), particle: ["topic marker"] };
+  const polite = { ...entry([], ["ます"], "politeness"), auxiliary: ["politeness"] };
+  const measure = entry(["升"], ["ます"], "measure");
+  const find = createDictionary([feather, topic, polite, measure]);
+
+  test("gives a particle only its particle meanings", () => {
+    const found = find({ ...word("は", "ハ"), pos: "助詞" });
+    expect(found.map((e) => e.meanings)).toEqual([["topic marker"]]);
+  });
+
+  test("gives an auxiliary only its auxiliary meanings", () => {
+    const found = find({ ...word("まし", "マシ", "ます"), pos: "助動詞" });
+    expect(found.map((e) => e.meanings)).toEqual([["politeness"]]);
+  });
+
+  test("returns nothing rather than an unrelated noun", () => {
+    expect(find({ ...word("羽", "ハ"), pos: "助詞" })).toEqual([]);
   });
 });

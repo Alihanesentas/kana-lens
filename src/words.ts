@@ -1,7 +1,7 @@
 import kuromoji from "kuromoji";
 import { toRomaji } from "./romaji";
 
-export type Word = { surface: string; base: string; reading: string; romaji: string };
+export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string };
 
 function toWord(token: kuromoji.IpadicFeatures): Word {
   const surface = token.surface_form;
@@ -16,7 +16,7 @@ function toWord(token: kuromoji.IpadicFeatures): Word {
     spoken = reading.slice(0, -1) + last;
   }
 
-  return { surface, base, reading, romaji: toRomaji(spoken) };
+  return { surface, base, reading, romaji: toRomaji(spoken), pos: token.pos };
 }
 
 // A verb or adjective cut after a small tsu (行っ + た) is one spoken word.
