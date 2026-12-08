@@ -1,11 +1,114 @@
-body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; }
-textarea { width: 100%; box-sizing: border-box; font-size: 1.25rem; padding: 0.5rem; }
-section { display: grid; gap: 0.75rem; }
-article { border: 1px solid #ccc; border-radius: 0.5rem; padding: 0.75rem 1rem; }
-h2, p, ul { margin: 0.25rem 0; }
-.script, .empty { color: #666; font-size: 0.875rem; }
-.romaji { font-weight: 600; }
-.sentence { border-bottom: 2px solid #ccc; margin-bottom: 0.75rem; padding-bottom: 0.5rem; }
-.original { font-size: 1.5rem; white-space: pre-wrap; }
-.grammar { color: #0a5; font-size: 0.875rem; }
-.translation { font-size: 1.125rem; }
+/* Ink and paper, with the vermilion of a name seal. */
+:root {
+  color-scheme: light dark;
+  --paper: #f6f3ec;
+  --raised: #fffdf8;
+  --ink: #22201c;
+  --muted: #736d63;
+  --line: #ddd6c8;
+  --seal: #b23a2a;
+  --kanji: #22201c;
+  --hiragana: #2f6b57;
+  --katakana: #35568c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14161a;
+    --raised: #1b1e23;
+    --ink: #e4e0d7;
+    --muted: #928e86;
+    --line: #2c3036;
+    --seal: #d9604c;
+    --kanji: #e4e0d7;
+    --hiragana: #8fc3ae;
+    --katakana: #93b0de;
+  }
+}
+
+body {
+  font: 15px/1.55 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(2rem, env(safe-area-inset-bottom));
+}
+[lang="ja"] { font-family: "Hiragino Mincho ProN", "Noto Serif CJK JP", "Yu Mincho", serif; }
+
+h1 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin: 0 0 1.25rem;
+  padding-left: 0.625rem;
+  border-left: 3px solid var(--seal);
+}
+h2, p, ul { margin: 0.125rem 0; }
+p:empty { margin: 0; }
+
+button {
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.625rem 1rem;
+  cursor: pointer;
+}
+button.primary { color: #fff; background: var(--seal); border-color: var(--seal); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+#app > button { width: 100%; }
+video { display: block; width: 100%; max-height: 60vh; background: #000; border-radius: 8px; }
+.controls { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.controls .primary { flex: 1; }
+.photo-status { color: var(--muted); margin-top: 0.5rem; }
+
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.75rem;
+  font: inherit;
+  font-size: 1.0625rem;
+  color: inherit;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.625rem 0.75rem;
+  resize: vertical;
+}
+
+.sentence { padding: 1rem 0 1.25rem; }
+.original { font-size: 1.375rem; white-space: pre-wrap; }
+.romaji { color: var(--muted); }
+.translation { margin-top: 0.5rem; font-size: 1.0625rem; }
+
+/* Word cards sit three to a row; more rows follow below. */
+section { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+article {
+  display: flex;
+  flex-direction: column;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.head { text-align: center; padding: 1rem 0.75rem 0.75rem; border-bottom: 1px solid var(--line); }
+h2 { font-size: 1.75rem; font-weight: 500; line-height: 1.3; }
+.head .romaji { font-size: 0.875rem; }
+.body { display: flex; flex-direction: column; flex: 1; gap: 0.25rem; padding: 0.625rem 0.75rem 0.75rem; }
+.body ul { margin: 0; padding: 0; list-style: none; }
+.body li { font-size: 0.9375rem; }
+.body li + li { color: var(--muted); font-size: 0.875rem; }
+/* The script name stays at the bottom, so it lines up across a row. */
+.body .script { margin-top: auto; padding-top: 0.375rem; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.6875rem; }
+.kanji { color: var(--kanji); }
+.hiragana { color: var(--hiragana); }
+.katakana { color: var(--katakana); }
+.empty, .grammar { color: var(--muted); font-size: 0.8125rem; }
+.grammar { color: var(--seal); }
+@media (max-width: 28rem) { section { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
