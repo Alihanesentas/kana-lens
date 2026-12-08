@@ -22,6 +22,14 @@ export function createReader(load: () => Promise<ReadPhoto>): ReadPhoto {
 // Tesseract runs in its own worker. It is downloaded when the first photo is chosen.
 export const readWithTesseract = createReader(async () => {
   const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("jpn");
+  // Full addresses: the worker cannot resolve relative ones.
+  const files = `${location.origin}/ocr`;
+  const worker = await createWorker("jpn", 1, {
+    workerPath: `${files}/worker.min.js`,
+    corePath: files,
+    langPath: files,
+    gzip: false,
+    logger: ({ status, progress }) => console.info(`OCR: ${status} ${Math.round(progress * 100)}%`),
+  });
   return async (photo) => confidentText((await worker.recognize(photo, {}, { blocks: true })).data.blocks);
 });

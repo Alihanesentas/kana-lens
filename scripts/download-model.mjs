@@ -1,8 +1,9 @@
 // Downloads the translation model into public/models, so the app serves it itself.
-import { createWriteStream, existsSync, mkdirSync, renameSync } from "node:fs";
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { gunzipSync } from "node:zlib";
 
 const MODEL = "Xenova/opus-mt-ja-en";
 const FILES = [
@@ -26,3 +27,18 @@ for (const file of FILES) {
   renameSync(`${target}.part`, target);
 }
 console.log("The translation model is ready.");
+
+// The photo reader's files, also served by the app: its own server is far faster than a CDN.
+mkdirSync("public/ocr", { recursive: true });
+copyFileSync("node_modules/tesseract.js/dist/worker.min.js", "public/ocr/worker.min.js");
+for (const variant of ["", "-simd", "-relaxedsimd"]) {
+  const core = `tesseract-core${variant}-lstm.wasm.js`;
+  copyFileSync(`node_modules/tesseract.js-core/${core}`, `public/ocr/${core}`);
+}
+if (!existsSync("public/ocr/jpn.traineddata")) {
+  console.log("Downloading the Japanese reading data…");
+  const response = await fetch("https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn/4.0.0_best_int/jpn.traineddata.gz");
+  if (!response.ok) throw new Error(`Download failed: ${response.status}`);
+  writeFileSync("public/ocr/jpn.traineddata", gunzipSync(await response.arrayBuffer()));
+}
+console.log("The photo reader is ready.");

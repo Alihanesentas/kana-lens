@@ -6,7 +6,7 @@ Status: in development. See [PLAN.md](PLAN.md). Run tests with `npm test`.
 
 ## Setup
 
-Run `npm run dictionary` and `npm run model` once to download the data. The translation model ([opus-mt-ja-en](https://huggingface.co/Xenova/opus-mt-ja-en), about 115 MB) is served by the app itself.
+Run `npm run dictionary` and `npm run model` once to download the data. The translation model ([opus-mt-ja-en](https://huggingface.co/Xenova/opus-mt-ja-en), about 115 MB) and the photo reader's files are served by the app itself.
 
 ## Dictionary
 
