@@ -1,9 +1,12 @@
 import kuromoji from "kuromoji";
+import { grammarNote } from "./grammar";
 import { toRomaji } from "./romaji";
 
-export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string };
+export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; notes?: string[] };
 
-function toWord(token: kuromoji.IpadicFeatures): Word {
+type Token = kuromoji.IpadicFeatures & { notes?: string[] };
+
+function toWord(token: Token): Word {
   const surface = token.surface_form;
   const base = token.basic_form === "*" ? surface : token.basic_form;
   // Words missing from the dictionary have no reading.
@@ -16,13 +19,15 @@ function toWord(token: kuromoji.IpadicFeatures): Word {
     spoken = reading.slice(0, -1) + last;
   }
 
-  return { surface, base, reading, romaji: toRomaji(spoken), pos: token.pos };
+  return { surface, base, reading, romaji: toRomaji(spoken), pos: token.pos, notes: token.notes };
 }
 
 // A verb or adjective cut after a small tsu (行っ + た) is one spoken word.
-function joinCutWords(tokens: kuromoji.IpadicFeatures[]): kuromoji.IpadicFeatures[] {
-  const joined: kuromoji.IpadicFeatures[] = [];
-  for (const token of tokens) {
+function joinCutWords(tokens: Token[]): Token[] {
+  const joined: Token[] = [];
+  for (const raw of tokens) {
+    const note = grammarNote(raw);
+    const token: Token = { ...raw, notes: note ? [note] : [] };
     const last = joined.at(-1);
     if (last?.reading?.endsWith("ッ") && ["動詞", "形容詞", "助動詞"].includes(last.pos)) {
       joined[joined.length - 1] = {
@@ -30,6 +35,7 @@ function joinCutWords(tokens: kuromoji.IpadicFeatures[]): kuromoji.IpadicFeature
         surface_form: last.surface_form + token.surface_form,
         reading: last.reading + (token.reading ?? token.surface_form),
         pronunciation: undefined,
+        notes: [...(last.notes ?? []), ...(token.notes ?? [])],
       };
     } else {
       joined.push(token);

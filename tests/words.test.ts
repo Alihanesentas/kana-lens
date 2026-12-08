@@ -69,3 +69,88 @@ describe("splitting edge cases", () => {
     expect(split("あっ猫").map((w) => w.surface)).toEqual(["あっ", "猫"]);
   });
 });
+
+describe("okurigana and verb endings", () => {
+  const summary = (text: string) => split(text).map((w) => [w.surface, w.base, w.romaji]);
+  const notes = (text: string) => split(text).map((w) => (w.notes ?? []).join(", "));
+
+  test("separates the ending from the verb", () => {
+    expect(summary("食べた")).toEqual([["食べ", "食べる", "tabe"], ["た", "た", "ta"]]);
+    expect(summary("食べない")).toEqual([["食べ", "食べる", "tabe"], ["ない", "ない", "nai"]]);
+  });
+
+  test("tells apart verbs that share a kanji", () => {
+    expect(summary("上げる")).toEqual([["上げる", "上げる", "ageru"]]);
+    expect(summary("上がる")).toEqual([["上がる", "上がる", "agaru"]]);
+  });
+
+  test.each([
+    ["食べる", ["non-past"]],
+    ["高い", ["non-past"]],
+    ["食べた", ["", "past"]],
+    ["飲んだ", ["", "past"]],
+    ["食べない", ["", "negative"]],
+    ["食べません", ["", "polite", "negative"]],
+    ["食べたい", ["", "want to"]],
+    ["食べよう", ["", "volitional"]],
+    ["食べられる", ["", "passive or potential"]],
+    ["食べさせる", ["", "causative"]],
+    ["行った", ["past"]],
+    ["待って", ["te-form"]],
+    ["猫", [""]],
+  ])("explains the grammar of %s", (text, expected) => {
+    const found = notes(text);
+    expect(found).toHaveLength(expected.length);
+    expected.forEach((part, i) => {
+      if (part) expect(found[i]).toContain(part);
+      else expect(found[i]).toBe("");
+    });
+  });
+});
+
+describe("grammar edge cases", () => {
+  const explained = (text: string) => split(text).map((w) => [w.surface, (w.notes ?? []).join(", ")]);
+  const lastNote = (text: string) => explained(text).at(-1)![1];
+
+  test.each(["食べたら", "飲んだら", "行ったら", "学生だったら"])("calls %s conditional, not past", (text) => {
+    expect(lastNote(text)).toContain("conditional");
+    expect(lastNote(text)).not.toContain("past");
+  });
+
+  test("calls なら conditional", () => {
+    expect(lastNote("猫なら")).toContain("conditional");
+  });
+
+  test.each(["食べろ", "行け", "しろ", "来い"])("explains the command %s", (text) => {
+    expect(lastNote(text)).toContain("command");
+  });
+
+  test("calls ください a request, not a command", () => {
+    expect(lastNote("食べてください")).toContain("request");
+    expect(lastNote("食べてください")).not.toContain("command");
+  });
+
+  test("explains the irregular verbs", () => {
+    expect(split("しない").map((w) => [w.base, w.romaji])).toEqual([["する", "shi"], ["ない", "nai"]]);
+    expect(lastNote("しない")).toContain("negative");
+    expect(split("来た").map((w) => [w.base, w.romaji])).toEqual([["来る", "ki"], ["た", "ta"]]);
+    expect(lastNote("来た")).toContain("past");
+    expect(split("来ない")[0].romaji).toBe("ko");
+  });
+
+  test("explains adjective endings", () => {
+    expect(explained("高くなかった")).toEqual([["高く", ""], ["なかった", expect.stringMatching(/negative.*past/)]]);
+    expect(explained("静かだった")).toEqual([["静か", ""], ["だった", expect.stringMatching(/is.*past/)]]);
+    expect(lastNote("静かな")).toContain("before a noun");
+  });
+
+  test.each(["静かで", "ではない"])("explains the linking form of “is” in %s", (text) => {
+    expect(explained(text).find(([surface]) => surface === "で")![1]).toContain("linking");
+  });
+
+  test.each(["学生で", "バスで行く"])("gives both readings of で in %s", (text) => {
+    const note = explained(text)[1][1];
+    expect(note).toContain("at, in, by");
+    expect(note).toContain("linking");
+  });
+});
