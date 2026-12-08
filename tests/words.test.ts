@@ -33,6 +33,8 @@ describe("splitting into words", () => {
   test("reads こんにちは with wa", () => {
     expect(romaji("こんにちは")).toEqual(["konnichiwa"]);
     expect(split("私は").map((w) => w.spoken)).toEqual(["ワタシ", "ワ"]);
+    expect(split("食べた")[0]).toMatchObject({ base: "食べる", conjugation: "一段" });
+    expect(split("猫")[0]!.conjugation).toBeUndefined();
   });
 
   test("keeps は as ha inside an ordinary word", () => {
