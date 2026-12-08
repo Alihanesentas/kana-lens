@@ -10,3 +10,11 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] 5. Translation (English, from JMdict)
 - [x] 6. User interface
 - [ ] 7. OCR (faked in tests, real one checked by hand on a phone)
+
+## To do
+
+- [ ] Build the Android app (the last try failed: the Gradle download timed out)
+- [ ] Try photo reading and translation on a real phone (finishes step 7)
+- [x] Update the README
+- [x] Dark theme, plainer layout and live camera scanning
+- [ ] Merge the `android` branch into `main`
