@@ -1,12 +1,20 @@
 import { deviceCamera, type Camera, type OpenCamera } from "./camera";
 import type { Entry } from "./dictionary";
+import type { Kanji } from "./kanji";
 import { groupByScript } from "./group";
+import { scriptOf } from "./script";
+import type { Speak } from "./speech";
 import type { ReadPhoto } from "./ocr";
 import { cleanOcrText } from "./ocr-text";
 import type { Translate } from "./translator";
+import { wordClasses } from "./word-class";
 import type { Word } from "./words";
 
-export type Engine = { split: (text: string) => Word[]; lookup: (word: Word) => Entry[] };
+export type Engine = {
+  split: (text: string) => Word[];
+  lookup: (word: Word) => Entry[];
+  kanji?: (char: string) => Kanji | undefined;
+};
 
 function element(tag: string, text = "", className = ""): HTMLElement {
   const node = document.createElement(tag);
@@ -16,14 +24,32 @@ function element(tag: string, text = "", className = ""): HTMLElement {
 }
 
 // Word and reading on top; meanings, grammar and scripts below the line.
-function card(word: Word, entries: Entry[]): HTMLElement {
+const SPEAKER =
+  '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+
+function listenButton(speak: Speak, text: string, label: string): HTMLButtonElement {
+  const button = action("", (event) => {
+    event.stopPropagation();
+    speak(text);
+  }, "listen");
+  button.innerHTML = SPEAKER;
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  return button;
+}
+
+function card(word: Word, entries: Entry[], kind: string, speak?: Speak): HTMLElement {
   const node = element("article");
   const segments = groupByScript(word.surface);
   const title = element("h2");
   title.lang = "ja";
   title.append(...segments.map((s) => element("span", s.text, s.script)));
+  const line = element("div", "", "word");
+  line.append(title);
+  if (speak) line.append(listenButton(speak, word.spoken ?? word.surface, `Listen to ${word.surface}`));
   const head = element("div", "", "head");
-  head.append(title, element("p", word.romaji, "romaji"));
+  head.append(line, element("p", word.romaji, "romaji"), element("p", kind, "class"));
   const body = element("div", "", "body");
   node.append(head, body);
   const scripts = element("p", [...new Set(segments.map((s) => s.script))].join(" + "), "script");
@@ -49,12 +75,63 @@ function card(word: Word, entries: Entry[]): HTMLElement {
   return node;
 }
 
-function sentence(text: string, words: Word[], translation?: HTMLElement): HTMLElement {
+function kanjiPart(char: string, kanji?: Kanji, speak?: Speak): HTMLElement {
+  const node = element("li");
+  const big = element("span", char, "char");
+  big.lang = "ja";
+  const info = element("div");
+  if (!kanji) {
+    info.append(element("p", "No details for this character", "empty"));
+  } else {
+    const readings = element("p", "", "readings");
+    readings.lang = "ja";
+    readings.textContent = [...kanji.on, ...kanji.kun].join("、");
+    info.append(element("p", kanji.meanings.join(", "), "meaning"), readings, element("p", `${kanji.strokes} strokes`, "strokes"));
+  }
+  node.append(big, info);
+  // Dots and dashes in KANJIDIC readings mark where the kana ending starts.
+  const sounds = kanji ? [...kanji.on, ...kanji.kun].map((r) => r.replace(/[.\-]/g, "")) : [];
+  if (speak && sounds.length > 0) node.append(listenButton(speak, sounds.join("、"), `Listen to the readings of ${char}`));
+  return node;
+}
+
+// Clicking a word with kanji opens the characters it is written with.
+function withKanji(node: HTMLElement, surface: string, kanji: NonNullable<Engine["kanji"]>, speak?: Speak): HTMLElement {
+  const chars = [...surface].filter((c) => scriptOf(c) === "kanji");
+  if (chars.length === 0) return node;
+  node.tabIndex = 0;
+  node.setAttribute("role", "button");
+  node.setAttribute("aria-expanded", "false");
+  node.classList.add("opens");
+  const toggle = () => {
+    const open = node.getAttribute("aria-expanded") !== "true";
+    node.setAttribute("aria-expanded", String(open));
+    node.querySelector(".parts")?.remove();
+    if (open) {
+      const list = element("ul", "", "parts");
+      list.append(...chars.map((c) => kanjiPart(c, kanji(c), speak)));
+      node.append(list);
+    }
+  };
+  node.addEventListener("click", toggle);
+  node.addEventListener("keydown", (event) => {
+    // Keys pressed on a button inside the card belong to that button.
+    if (event.target !== node || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    toggle();
+  });
+  return node;
+}
+
+function sentence(text: string, words: Word[], translation?: HTMLElement, speak?: Speak): HTMLElement {
   const node = element("div", "", "sentence");
   const original = element("p", text.trim(), "original");
   original.lang = "ja";
   const romaji = words.map((w) => w.romaji).join(" ");
-  node.append(original, element("p", romaji, "romaji"));
+  const line = element("div", "", "line");
+  line.append(original);
+  if (speak) line.append(listenButton(speak, text.trim(), "Listen to the sentence"));
+  node.append(line, element("p", romaji, "romaji"));
   if (translation) node.append(translation);
   return node;
 }
@@ -85,7 +162,7 @@ function translator(translate: Translate): (text: string) => HTMLElement {
   };
 }
 
-function action(label: string, run: () => void, className = ""): HTMLButtonElement {
+function action(label: string, run: (event: MouseEvent) => void, className = ""): HTMLButtonElement {
   const button = element("button", label, className) as HTMLButtonElement;
   button.type = "button";
   button.addEventListener("click", run);
@@ -168,6 +245,7 @@ export async function startApp(
   translate?: Translate,
   readPhoto?: ReadPhoto,
   openCamera: OpenCamera = deviceCamera,
+  speak?: Speak,
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = "日本語を入力 / Type Japanese text";
@@ -201,7 +279,13 @@ export async function startApp(
   input.addEventListener("input", () => {
     const words = engine.split(input.value).filter((w) => w.pos !== "記号");
     const translated = translation?.(words.length > 0 ? input.value.trim() : "");
-    whole.replaceChildren(...(words.length > 0 ? [sentence(input.value, words, translated)] : []));
-    results.replaceChildren(...words.map((w) => card(w, engine.lookup(w))));
+    whole.replaceChildren(...(words.length > 0 ? [sentence(input.value, words, translated, speak)] : []));
+    const kinds = wordClasses(words);
+    results.replaceChildren(
+      ...words.map((w, i) => {
+        const node = card(w, engine.lookup(w), kinds[i]!, speak);
+        return engine.kanji ? withKanji(node, w.surface, engine.kanji, speak) : node;
+      }),
+    );
   });
 }

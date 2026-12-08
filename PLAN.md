@@ -14,6 +14,7 @@ Cycle: write a failing test → write the least code that passes it → refactor
 ## To do
 
 - [ ] Build the Android app (the last try failed: the Gradle download timed out)
+- [ ] Pronunciation on Android: the WebView has no speech voice, so it needs a text-to-speech plugin
 - [ ] Try photo reading and translation on a real phone (finishes step 7)
 - [x] Update the README
 - [x] Dark theme, plainer layout and live camera scanning

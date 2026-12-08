@@ -1,7 +1,9 @@
 import { startApp } from "./app";
 import { createDictionary } from "./dictionary";
+import { createKanjiLookup } from "./kanji";
 import { isNative, readWithMlKit, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
+import { audioPlayer, deviceSpeech, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
@@ -12,11 +14,33 @@ const translate = isNative()
   : workerTranslator(() => new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module" }));
 const readPhoto = isNative() ? readWithMlKit() : readWithTesseract;
 
+// VOICEVOX speaks when it runs on this computer; otherwise the system voice does.
+const VOICEVOX = "http://localhost:50021";
+const systemVoice = deviceSpeech();
+const voicevox = isNative() ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
+const player = audioPlayer();
+let speakWithVoicevox: Speak | undefined;
+voicevox.then((voice) => {
+  if (!voice) return;
+  speakWithVoicevox = voicevoxSpeech({ url: VOICEVOX, speaker: voice.speaker, player, fallback: systemVoice });
+  const credit = document.createElement("p");
+  credit.className = "credit";
+  credit.textContent = `Voice: VOICEVOX:${voice.name}`;
+  document.body.append(credit);
+});
+const speak: Speak | undefined = isNative()
+  ? undefined
+  : (text) => void voicevox.then(() => (speakWithVoicevox ?? systemVoice)?.(text));
+
 // Loads the model while the page opens, so the first sentence does not wait for it.
 translate("猫").catch(console.error);
 
 startApp(document.querySelector<HTMLElement>("#app")!, async () => {
-  const [split, response] = await Promise.all([loadWordSplitter("/dict"), fetch("/dictionary.json")]);
-  if (!response.ok) throw new Error(`Dictionary request failed: ${response.status}`);
-  return { split, lookup: createDictionary(await response.json()) };
-}, translate, readPhoto);
+  const json = async (path: string) => {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`${path} request failed: ${response.status}`);
+    return response.json();
+  };
+  const [split, words, kanji] = await Promise.all([loadWordSplitter("/dict"), json("/dictionary.json"), json("/kanji.json")]);
+  return { split, lookup: createDictionary(words), kanji: createKanjiLookup(kanji) };
+}, translate, readPhoto, undefined, speak);

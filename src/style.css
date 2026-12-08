@@ -99,7 +99,22 @@ article {
 }
 .head { text-align: center; padding: 1rem 0.75rem 0.75rem; border-bottom: 1px solid var(--line); }
 h2 { font-size: 1.75rem; font-weight: 500; line-height: 1.3; }
+.word, .line { display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
+.line { justify-content: flex-start; }
+button.listen {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  color: var(--muted);
+  border-radius: 50%;
+}
+button.listen:hover { color: var(--seal); border-color: var(--seal); }
+.parts li button.listen { margin-left: auto; }
 .head .romaji { font-size: 0.875rem; }
+.head .class { margin-top: 0.25rem; color: var(--seal); font-size: 0.75rem; letter-spacing: 0.02em; }
 .body { display: flex; flex-direction: column; flex: 1; gap: 0.25rem; padding: 0.625rem 0.75rem 0.75rem; }
 .body ul { margin: 0; padding: 0; list-style: none; }
 .body li { font-size: 0.9375rem; }
@@ -111,4 +126,23 @@ h2 { font-size: 1.75rem; font-weight: 500; line-height: 1.3; }
 .katakana { color: var(--katakana); }
 .empty, .grammar { color: var(--muted); font-size: 0.8125rem; }
 .grammar { color: var(--seal); }
+/* A card with kanji opens to the whole row and lists its characters. */
+article.opens { cursor: pointer; }
+article.opens:hover { border-color: var(--muted); }
+article.opens:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+article[aria-expanded="true"] { grid-column: 1 / -1; border-color: var(--seal); }
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0.75rem 0.75rem;
+  list-style: none;
+}
+.parts li { display: flex; gap: 0.75rem; align-items: center; padding: 0.625rem; border: 1px solid var(--line); border-radius: 6px; }
+.parts .char { font-size: 2.25rem; line-height: 1; }
+.parts .meaning { font-weight: 500; }
+.parts .readings { color: var(--muted); font-size: 0.875rem; }
+.parts .strokes { color: var(--muted); font-size: 0.75rem; }
 @media (max-width: 28rem) { section { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.credit { margin-top: 2rem; color: var(--muted); font-size: 0.75rem; text-align: center; }

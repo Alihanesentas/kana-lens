@@ -23,9 +23,10 @@ async function open(
   translate?: (text: string) => Promise<string>,
   readPhoto?: (photo: Blob) => Promise<string>,
   camera?: OpenCamera,
+  speak?: (text: string) => void,
 ) {
   const root = document.createElement("div");
-  await startApp(root, load, translate, readPhoto, camera);
+  await startApp(root, load, translate, readPhoto, camera, speak);
   const type = (text: string) => {
     const input = root.querySelector("textarea")!;
     input.value = text;
@@ -64,6 +65,13 @@ describe("the app screen", () => {
     expect(card).toContain("kanji + hiragana");
     expect(card).toContain("r-食べ物");
     expect(app.root.querySelectorAll("li")).toHaveLength(3);
+  });
+
+  test("names the class of each word under its reading", async () => {
+    const app = await open();
+    app.type("食べ物 た");
+    const classes = [...app.root.querySelectorAll("article .class")].map((c) => c.textContent);
+    expect(classes).toEqual(["noun", "auxiliary verb"]);
   });
 
   test("labels missing meanings and grammar endings", async () => {
@@ -110,6 +118,134 @@ describe("the whole sentence", () => {
     app.type("た");
     expect(app.cards()[0]).toContain("past");
     expect(app.cards()[0]).not.toContain("Grammar ending");
+  });
+});
+
+describe("the kanji of a word", () => {
+  const kanji = (char: string) =>
+    ({
+      東: { char: "東", meanings: ["east"], on: ["トウ"], kun: ["ひがし"], strokes: 8 },
+      京: { char: "京", meanings: ["capital"], on: ["キョウ"], kun: [], strokes: 8 },
+    })[char];
+  const withKanji = () => open(async () => ({ ...engine, kanji }));
+  const parts = (root: HTMLElement) => [...root.querySelectorAll(".parts li")].map((li) => li.textContent);
+
+  test("are hidden until the card is clicked", async () => {
+    const app = await withKanji();
+    app.type("東京");
+    const card = app.root.querySelector("article")!;
+    expect(card.getAttribute("aria-expanded")).toBe("false");
+    expect(parts(app.root)).toEqual([]);
+    card.click();
+    expect(card.getAttribute("aria-expanded")).toBe("true");
+    expect(parts(app.root)).toHaveLength(2);
+  });
+
+  test("show each character with its meaning, readings and strokes", async () => {
+    const app = await withKanji();
+    app.type("東京");
+    app.root.querySelector("article")!.click();
+    const [first, second] = parts(app.root);
+    expect(first).toContain("東");
+    expect(first).toContain("east");
+    expect(first).toContain("トウ");
+    expect(first).toContain("ひがし");
+    expect(first).toContain("8 strokes");
+    expect(second).toContain("capital");
+  });
+
+  test("close on a second click", async () => {
+    const app = await withKanji();
+    app.type("東京");
+    const card = app.root.querySelector("article")!;
+    card.click();
+    card.click();
+    expect(parts(app.root)).toEqual([]);
+  });
+
+  test("open from the keyboard", async () => {
+    const app = await withKanji();
+    app.type("東京");
+    const card = app.root.querySelector<HTMLElement>("article")!;
+    expect(card.tabIndex).toBe(0);
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(parts(app.root)).toHaveLength(2);
+  });
+
+  test("are not offered for words without kanji", async () => {
+    const app = await withKanji();
+    app.type("ねこ");
+    const card = app.root.querySelector("article")!;
+    expect(card.hasAttribute("aria-expanded")).toBe(false);
+    card.click();
+    expect(parts(app.root)).toEqual([]);
+  });
+
+  test("say so when a character is not in the dictionary", async () => {
+    const app = await withKanji();
+    app.type("東鬱");
+    app.root.querySelector("article")!.click();
+    expect(parts(app.root)[1]).toContain("No details");
+  });
+});
+
+describe("listening", () => {
+  const kanji = () => ({ char: "東", meanings: ["east"], on: ["トウ"], kun: ["ひがし", "あずま."], strokes: 8 });
+  const listen = (node: ParentNode) => [...node.querySelectorAll<HTMLButtonElement>("button.listen")];
+  const withSpeech = () => {
+    const speak = vi.fn();
+    const ready = open(async () => ({ ...engine, kanji }), undefined, undefined, undefined, speak);
+    return ready.then((app) => ({ ...app, speak }));
+  };
+
+  test("reads a word as it is spoken", async () => {
+    const app = await withSpeech();
+    const said = { ...word("は", "助詞"), reading: "ハ", spoken: "ワ" };
+    const speak = vi.fn();
+    const special = await open(async () => ({ split: () => [said], lookup: () => [] }), undefined, undefined, undefined, speak);
+    special.type("は");
+    listen(special.root.querySelector("article")!)[0]!.click();
+    expect(speak).toHaveBeenCalledWith("ワ");
+    app.type("猫");
+    listen(app.root.querySelector("article")!)[0]!.click();
+    expect(app.speak).toHaveBeenCalledWith("猫");
+  });
+
+  test("reads the whole sentence", async () => {
+    const app = await withSpeech();
+    app.type("食べ物 猫 。");
+    listen(app.root.querySelector(".sentence")!)[0]!.click();
+    expect(app.speak).toHaveBeenCalledWith("食べ物 猫 。");
+  });
+
+  test("does not open the kanji of the card", async () => {
+    const app = await withSpeech();
+    app.type("東");
+    const card = app.root.querySelector("article")!;
+    listen(card)[0]!.click();
+    listen(card)[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(card.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("reads the readings of an opened kanji", async () => {
+    const app = await withSpeech();
+    app.type("東");
+    app.root.querySelector("article")!.click();
+    listen(app.root.querySelector(".parts")!)[0]!.click();
+    expect(app.speak).toHaveBeenCalledWith("トウ、ひがし、あずま");
+    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  test("has no buttons when the device cannot speak", async () => {
+    const app = await open();
+    app.type("猫");
+    expect(listen(app.root)).toEqual([]);
+  });
+
+  test("names its buttons for screen readers", async () => {
+    const app = await withSpeech();
+    app.type("猫");
+    expect(listen(app.root).map((b) => b.getAttribute("aria-label"))).toEqual(["Listen to the sentence", "Listen to 猫"]);
   });
 });
 
