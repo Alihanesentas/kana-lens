@@ -6,7 +6,7 @@ const meaning = (value: string, lang = "en") => ({ lang, value });
 
 const east: KanjidicCharacter = {
   literal: "東",
-  misc: { strokeCounts: [8] },
+  misc: { strokeCounts: [8], grade: 2, frequency: 37 },
   readingMeaning: {
     groups: [
       {
@@ -19,7 +19,15 @@ const east: KanjidicCharacter = {
 
 describe("converting KANJIDIC characters", () => {
   test("keeps English meanings, Japanese readings and the stroke count", () => {
-    expect(toKanji([east])).toEqual([{ char: "東", meanings: ["east"], on: ["トウ"], kun: ["ひがし"], strokes: 8 }]);
+    expect(toKanji([east])).toEqual([
+      { char: "東", meanings: ["east"], on: ["トウ"], kun: ["ひがし"], strokes: 8, grade: 2, frequency: 37 },
+    ]);
+  });
+
+  test("leaves out a grade or frequency that is not known", () => {
+    const [rare] = toKanji([{ ...east, misc: { strokeCounts: [8], grade: null, frequency: null } }]);
+    expect(rare).not.toHaveProperty("grade");
+    expect(rare).not.toHaveProperty("frequency");
   });
 
   test("keeps at most three of each", () => {
@@ -37,6 +45,14 @@ describe("converting KANJIDIC characters", () => {
     const [kanji] = toKanji([many]);
     expect(kanji!.on).toEqual(["ア", "イ", "ウ"]);
     expect(kanji!.meanings).toEqual(["a", "b", "c"]);
+  });
+
+  test("leaves out numbers written as powers", () => {
+    const capital = {
+      ...east,
+      readingMeaning: { groups: [{ readings: [], meanings: [meaning("capital"), meaning("10**16")] }] },
+    };
+    expect(toKanji([capital])[0]!.meanings).toEqual(["capital"]);
   });
 
   test("skips characters without an English meaning", () => {
