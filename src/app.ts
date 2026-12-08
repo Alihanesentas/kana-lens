@@ -1,3 +1,4 @@
+import { deviceCamera, type Camera, type OpenCamera } from "./camera";
 import type { Entry } from "./dictionary";
 import { groupByScript } from "./group";
 import type { ReadPhoto } from "./ocr";
@@ -14,27 +15,37 @@ function element(tag: string, text = "", className = ""): HTMLElement {
   return node;
 }
 
+// Word and reading on top; meanings, grammar and scripts below the line.
 function card(word: Word, entries: Entry[]): HTMLElement {
   const node = element("article");
-  const title = element("h2", word.surface);
+  const segments = groupByScript(word.surface);
+  const title = element("h2");
   title.lang = "ja";
-  const scripts = new Set(groupByScript(word.surface).map((s) => s.script));
-  node.append(title, element("p", [...scripts].join(" + "), "script"), element("p", word.romaji, "romaji"));
+  title.append(...segments.map((s) => element("span", s.text, s.script)));
+  const head = element("div", "", "head");
+  head.append(title, element("p", word.romaji, "romaji"));
+  const body = element("div", "", "body");
+  node.append(head, body);
+  const scripts = element("p", [...new Set(segments.map((s) => s.script))].join(" + "), "script");
 
   const notes = word.notes ?? [];
-  if (notes.length > 0) node.append(element("p", notes.join(" · "), "grammar"));
+  if (notes.length > 0) body.append(element("p", notes.join(" · "), "grammar"));
   // An explained ending needs no dictionary lines.
-  if (word.pos === "助動詞" && notes.length > 0) return node;
+  if (word.pos === "助動詞" && notes.length > 0) {
+    body.append(scripts);
+    return node;
+  }
 
   const meanings = entries.flatMap((e) => e.meanings).slice(0, 3);
   if (meanings.length === 0) {
     const label = word.pos === "助動詞" ? "Grammar ending" : "No meaning found";
-    node.append(element("p", label, "empty"));
+    body.prepend(element("p", label, "empty"));
   } else {
     const list = element("ul");
     list.append(...[...new Set(meanings)].map((m) => element("li", m)));
-    node.append(list);
+    body.prepend(list);
   }
+  body.append(scripts);
   return node;
 }
 
@@ -74,33 +85,81 @@ function translator(translate: Translate): (text: string) => HTMLElement {
   };
 }
 
-// A file button that fills the text box with what is written in the photo.
-function photoPicker(readPhoto: ReadPhoto, fill: (text: string) => void) {
-  const button = document.createElement("input");
-  button.type = "file";
-  button.accept = "image/*";
-  button.disabled = true;
+function action(label: string, run: () => void, className = ""): HTMLButtonElement {
+  const button = element("button", label, className) as HTMLButtonElement;
+  button.type = "button";
+  button.addEventListener("click", run);
+  return button;
+}
+
+// A viewfinder that fills the text box with what is written in front of the camera.
+function scanner(openCamera: OpenCamera, readPhoto: ReadPhoto, fill: (text: string) => void) {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
   const message = element("p", "", "photo-status");
   message.setAttribute("role", "status");
+  let camera: Camera | undefined;
+  // Raised by every open and close, so a slow camera or an old reading is dropped.
+  let session = 0;
   let latest = 0;
-  button.addEventListener("change", async () => {
-    const photo = button.files?.[0];
-    if (!photo) return;
-    // Lets the same photo be chosen again.
-    button.value = "";
-    const request = ++latest;
-    message.textContent = "Reading the photo…";
+
+  function close() {
+    session++;
+    camera?.stop();
+    camera = undefined;
+    viewfinder.hidden = true;
+    start.hidden = false;
+  }
+
+  async function open() {
+    const mine = ++session;
+    start.hidden = true;
+    viewfinder.hidden = false;
+    capture.disabled = true;
+    message.textContent = "";
     try {
+      const opened = await openCamera(video);
+      if (mine !== session) return opened.stop();
+      camera = opened;
+      capture.disabled = false;
+    } catch (error) {
+      console.error(error);
+      if (mine !== session) return;
+      close();
+      message.textContent = "Could not open the camera. Check that this app may use it.";
+    }
+  }
+
+  async function read() {
+    const current = camera;
+    if (!current) return;
+    capture.disabled = true;
+    const request = ++latest;
+    try {
+      const photo = await current.shoot();
+      close();
+      message.textContent = "Reading the picture…";
       const text = cleanOcrText(await readPhoto(photo));
       if (request !== latest) return;
-      message.textContent = text ? "" : "No text found in the photo.";
+      message.textContent = text ? "" : "No text found in the picture.";
       if (text) fill(text);
     } catch (error) {
       console.error(error);
-      if (request === latest) message.textContent = "Could not read the photo. Try again.";
+      close();
+      if (request === latest) message.textContent = "Could not read the picture. Try again.";
     }
-  });
-  return { button, message };
+  }
+
+  const start = action("Scan with camera", () => void open(), "primary");
+  start.disabled = true;
+  const capture = action("Capture", () => void read(), "primary");
+  const controls = element("div", "", "controls");
+  controls.append(capture, action("Close", close));
+  const viewfinder = element("div", "", "viewfinder");
+  viewfinder.hidden = true;
+  viewfinder.append(video, controls);
+  return { nodes: [start, viewfinder, message], enable: () => (start.disabled = false) };
 }
 
 export async function startApp(
@@ -108,6 +167,7 @@ export async function startApp(
   load: () => Promise<Engine>,
   translate?: Translate,
   readPhoto?: ReadPhoto,
+  openCamera: OpenCamera = deviceCamera,
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = "日本語を入力 / Type Japanese text";
@@ -117,13 +177,13 @@ export async function startApp(
   status.setAttribute("role", "status");
   const whole = element("div");
   const results = element("section");
-  const photo =
+  const scan =
     readPhoto &&
-    photoPicker(readPhoto, (text) => {
+    scanner(openCamera, readPhoto, (text) => {
       input.value = text;
       input.dispatchEvent(new Event("input"));
     });
-  root.replaceChildren(...(photo ? [photo.button, photo.message] : []), input, status, whole, results);
+  root.replaceChildren(...(scan ? scan.nodes : []), input, status, whole, results);
 
   let engine: Engine;
   try {
@@ -136,7 +196,7 @@ export async function startApp(
 
   status.textContent = "";
   input.disabled = false;
-  if (photo) photo.button.disabled = false;
+  scan?.enable();
   const translation = translate && translator(translate);
   input.addEventListener("input", () => {
     const words = engine.split(input.value).filter((w) => w.pos !== "記号");
