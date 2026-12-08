@@ -17,6 +17,13 @@ describe("the translator", () => {
     expect(await translate("雨です。寒い！\n本当？ 猫")).toBe("en:雨です。 en:寒い！ en:本当？ en:猫");
   });
 
+  test("leaves lines without Japanese as they are", async () => {
+    const model = vi.fn(echo);
+    const translate = createTranslator(async () => model);
+    expect(await translate("TEL 098-988\n猫\n7:00 (L.O.)")).toBe("TEL 098-988 en:猫 7:00 (L.O.)");
+    expect(model.mock.calls).toEqual([["猫"]]);
+  });
+
   test("tries loading again after a failure", async () => {
     const load = vi.fn(async () => echo).mockRejectedValueOnce(new Error("offline"));
     const translate = createTranslator(load);

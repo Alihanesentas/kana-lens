@@ -4,8 +4,10 @@ An app idea: scan Japanese text with a phone camera and break each word down by 
 
 Status: in development. See [PLAN.md](PLAN.md). Run tests with `npm test`.
 
-## Dictionary
+## Setup
 
-Run `npm run dictionary` once to download the data.
+Run `npm run dictionary` and `npm run model` once to download the data. The translation model ([opus-mt-ja-en](https://huggingface.co/Xenova/opus-mt-ja-en), about 115 MB) is served by the app itself.
+
+## Dictionary
 
 Meanings come from [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html), property of the Electronic Dictionary Research and Development Group, used under the [Group's licence](https://www.edrdg.org/edrdg/licence.html). JSON files by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified).

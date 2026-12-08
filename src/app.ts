@@ -1,5 +1,7 @@
 import type { Entry } from "./dictionary";
 import { groupByScript } from "./group";
+import type { ReadPhoto } from "./ocr";
+import { cleanOcrText } from "./ocr-text";
 import type { Translate } from "./translator";
 import type { Word } from "./words";
 
@@ -55,7 +57,7 @@ function translator(translate: Translate): (text: string) => HTMLElement {
     if (text === last) return node;
     last = text;
     clearTimeout(timer);
-    const target = (node = element("p", "Translating… (the first time downloads over 100 MB)", "translation"));
+    const target = (node = element("p", "Translating… (the first one takes longer)", "translation"));
     if (text) {
       timer = setTimeout(async () => {
         try {
@@ -72,10 +74,40 @@ function translator(translate: Translate): (text: string) => HTMLElement {
   };
 }
 
+// A file button that fills the text box with what is written in the photo.
+function photoPicker(readPhoto: ReadPhoto, fill: (text: string) => void) {
+  const button = document.createElement("input");
+  button.type = "file";
+  button.accept = "image/*";
+  button.disabled = true;
+  const message = element("p", "", "photo-status");
+  message.setAttribute("role", "status");
+  let latest = 0;
+  button.addEventListener("change", async () => {
+    const photo = button.files?.[0];
+    if (!photo) return;
+    // Lets the same photo be chosen again.
+    button.value = "";
+    const request = ++latest;
+    message.textContent = "Reading the photo…";
+    try {
+      const text = cleanOcrText(await readPhoto(photo));
+      if (request !== latest) return;
+      message.textContent = text ? "" : "No text found in the photo.";
+      if (text) fill(text);
+    } catch (error) {
+      console.error(error);
+      if (request === latest) message.textContent = "Could not read the photo. Try again.";
+    }
+  });
+  return { button, message };
+}
+
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
   translate?: Translate,
+  readPhoto?: ReadPhoto,
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = "日本語を入力 / Type Japanese text";
@@ -85,7 +117,13 @@ export async function startApp(
   status.setAttribute("role", "status");
   const whole = element("div");
   const results = element("section");
-  root.replaceChildren(input, status, whole, results);
+  const photo =
+    readPhoto &&
+    photoPicker(readPhoto, (text) => {
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    });
+  root.replaceChildren(...(photo ? [photo.button, photo.message] : []), input, status, whole, results);
 
   let engine: Engine;
   try {
@@ -98,6 +136,7 @@ export async function startApp(
 
   status.textContent = "";
   input.disabled = false;
+  if (photo) photo.button.disabled = false;
   const translation = translate && translator(translate);
   input.addEventListener("input", () => {
     const words = engine.split(input.value).filter((w) => w.pos !== "記号");

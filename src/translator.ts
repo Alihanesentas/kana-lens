@@ -9,6 +9,9 @@ export type WorkerLike = {
 // The model is made for single sentences and may drop the rest of a longer text.
 const sentences = (text: string) => text.match(/[^。！？!?\n]+[。！？!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
 
+// Given numbers or English, the model makes things up.
+const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+
 export function createTranslator(load: () => Promise<Translate>): Translate {
   let model: Promise<Translate> | undefined;
   return async (text) => {
@@ -18,7 +21,7 @@ export function createTranslator(load: () => Promise<Translate>): Translate {
     });
     const translate = await model;
     const results: string[] = [];
-    for (const sentence of sentences(text)) results.push(await translate(sentence));
+    for (const sentence of sentences(text)) results.push(JAPANESE.test(sentence) ? await translate(sentence) : sentence);
     return results.join(" ");
   };
 }

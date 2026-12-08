@@ -17,9 +17,13 @@ const engine: Engine = {
     w.surface === "食べ物" ? [{ kanji: [], kana: [], meanings: ["food", "b", "c", "d"] }] : [],
 };
 
-async function open(load = async () => engine, translate?: (text: string) => Promise<string>) {
+async function open(
+  load = async () => engine,
+  translate?: (text: string) => Promise<string>,
+  readPhoto?: (photo: Blob) => Promise<string>,
+) {
   const root = document.createElement("div");
-  await startApp(root, load, translate);
+  await startApp(root, load, translate, readPhoto);
   const type = (text: string) => {
     const input = root.querySelector("textarea")!;
     input.value = text;
@@ -183,5 +187,72 @@ describe("the translation", () => {
     app.type("");
     await pause();
     expect(translate).not.toHaveBeenCalled();
+  });
+});
+
+describe("reading a photo", () => {
+  const picker = (root: HTMLElement) => root.querySelector<HTMLInputElement>("input[type=file]")!;
+  const message = (root: HTMLElement) => root.querySelector(".photo-status")!.textContent;
+  const text = (root: HTMLElement) => root.querySelector("textarea")!.value;
+
+  const choose = async (root: HTMLElement) => {
+    Object.defineProperty(picker(root), "files", { value: [new Blob()], configurable: true });
+    picker(root).dispatchEvent(new Event("change"));
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+  const withReader = (readPhoto: (photo: Blob) => Promise<string>) => open(undefined, undefined, readPhoto);
+
+  test("accepts images, once the dictionary is ready", async () => {
+    const root = document.createElement("div");
+    void startApp(root, () => new Promise(() => {}), undefined, async () => "");
+    expect(picker(root).disabled).toBe(true);
+    const app = await withReader(async () => "");
+    expect(picker(app.root).disabled).toBe(false);
+    expect(picker(app.root).accept).toBe("image/*");
+  });
+
+  test("puts the cleaned text in the box and shows its cards", async () => {
+    const app = await withReader(async () => "猫 \n| \n");
+    await choose(app.root);
+    expect(text(app.root)).toBe("猫");
+    expect(app.cards()).toHaveLength(1);
+    expect(message(app.root)).toBe("");
+  });
+
+  test("says that it is reading", async () => {
+    const app = await withReader(() => new Promise(() => {}));
+    await choose(app.root);
+    expect(message(app.root)).toContain("Reading");
+  });
+
+  test.each([
+    ["no text is found", async () => " | ", "No text found"],
+    [
+      "reading fails",
+      async () => {
+        throw new Error("bad image");
+      },
+      "Could not read",
+    ],
+  ])("keeps the typed text when %s", async (_, readPhoto, expected) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = await withReader(readPhoto);
+    app.type("犬");
+    await choose(app.root);
+    expect(message(app.root)).toContain(expected);
+    expect(text(app.root)).toBe("犬");
+    expect(app.cards()).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  test("uses only the newest photo", async () => {
+    const answers: ((value: string) => void)[] = [];
+    const app = await withReader(() => new Promise((resolve) => void answers.push(resolve)));
+    await choose(app.root);
+    await choose(app.root);
+    answers[1]("犬");
+    answers[0]("猫");
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(text(app.root)).toBe("犬");
   });
 });

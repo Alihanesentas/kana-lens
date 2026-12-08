@@ -26,6 +26,10 @@ describe("cleaning OCR text", () => {
     expect(cleanOcrText("山 火 事\n\n| 」 。\nーー ー =\n予 防")).toBe("山火事\n予防");
   });
 
+  test("removes the bars read from borders", () => {
+    expect(cleanOcrText("|市 役所 | Notice |\nTEL __098")).toBe("市役所Notice\nTEL 098");
+  });
+
   test("gives nothing when no text was found", () => {
     expect(cleanOcrText("")).toBe("");
     expect(cleanOcrText(" \n | \n")).toBe("");

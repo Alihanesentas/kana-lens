@@ -11,6 +11,6 @@ export function cleanOcrText(text: string): string {
   return text
     .split("\n")
     .filter(hasText)
-    .map((line) => line.trim().replace(EXTRA_SPACE, ""))
+    .map((line) => line.replace(/[|_]+/g, " ").replace(/ {2,}/g, " ").trim().replace(EXTRA_SPACE, ""))
     .join("\n");
 }
