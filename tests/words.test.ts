@@ -32,6 +32,7 @@ describe("splitting into words", () => {
 
   test("reads こんにちは with wa", () => {
     expect(romaji("こんにちは")).toEqual(["konnichiwa"]);
+    expect(split("私は").map((w) => w.spoken)).toEqual(["ワタシ", "ワ"]);
   });
 
   test("keeps は as ha inside an ordinary word", () => {
