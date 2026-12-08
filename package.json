@@ -8,6 +8,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dictionary": "node scripts/build-dictionary.mjs",
+    "strokes": "node scripts/build-strokes.mjs",
     "model": "node scripts/download-model.mjs",
     "android": "npm run build && rm -rf dist/models dist/ocr && cap sync android"
   },
