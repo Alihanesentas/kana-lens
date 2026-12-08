@@ -1,0 +1,11 @@
+body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+textarea { width: 100%; box-sizing: border-box; font-size: 1.25rem; padding: 0.5rem; }
+section { display: grid; gap: 0.75rem; }
+article { border: 1px solid #ccc; border-radius: 0.5rem; padding: 0.75rem 1rem; }
+h2, p, ul { margin: 0.25rem 0; }
+.script, .empty { color: #666; font-size: 0.875rem; }
+.romaji { font-weight: 600; }
+.sentence { border-bottom: 2px solid #ccc; margin-bottom: 0.75rem; padding-bottom: 0.5rem; }
+.original { font-size: 1.5rem; white-space: pre-wrap; }
+.grammar { color: #0a5; font-size: 0.875rem; }
+.translation { font-size: 1.125rem; }
