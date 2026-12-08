@@ -48,6 +48,10 @@ function particle(word: Word): string {
 
 function wordClass(word: Word): string {
   if (word.pos === "助詞") return particle(word);
+  if (word.pos === "名詞" && word.detail === "非自立") {
+    // の and こと turn a verb into a noun (食べるのを見た: saw the eating).
+    return ["の", "こと"].includes(word.base) ? "nominalizer" : "dependent noun";
+  }
   if (word.pos === "名詞") return NOUNS[word.detail ?? ""] ?? "noun";
   return CLASSES[word.pos] ?? word.pos;
 }

@@ -18,6 +18,8 @@ describe("naming the class of a word", () => {
     [w("私", "名詞", "代名詞"), "pronoun"],
     [w("三", "名詞", "数"), "number"],
     [w("静か", "名詞", "形容動詞語幹"), "na-adjective"],
+    [w("の", "名詞", "非自立"), "nominalizer"],
+    [w("こと", "名詞", "非自立"), "nominalizer"],
     [w("食べる", "動詞", "自立"), "verb"],
     [w("高い", "形容詞", "自立"), "i-adjective"],
     [w("とても", "副詞", "一般"), "adverb"],
