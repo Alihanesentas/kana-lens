@@ -1,12 +1,18 @@
 # kana-lens
 
-Reads Japanese text, typed or scanned with the camera, and shows each word with its script (hiragana, katakana, kanji), romaji, English meaning and grammar notes, plus a translation of the whole text.
+Reads Japanese text, typed or scanned with the camera. The text is shown with furigana, cut into phrases that name their role in the sentence (subject, object, topic, predicate…), and split into words. Each word gets its script (hiragana, katakana, kanji), romaji, English meaning, word class and grammar notes; a card opens to the forms of a verb or adjective and to the kanji the word is written with, each drawn stroke by stroke. A translation of the whole text and spoken pronunciation come with it.
+
+Words can be saved, reviewed as flashcards and exported to Anki. Recent texts and saved words stay on the device. A kana chart is there for learning the two alphabets.
 
 Still in development: the Android app has not been tried on a phone yet. See [PLAN.md](PLAN.md).
 
 ## Setup
 
-Run `npm install`, then `npm run dictionary` and `npm run model` once to download the data. `npm run dev` starts the app and `npm test` runs the tests. The translation model ([opus-mt-ja-en](https://huggingface.co/Xenova/opus-mt-ja-en), about 115 MB) and the photo reader's files are served by the app itself.
+Run `npm install`, then `npm run dictionary`, `npm run strokes` and `npm run model` once to download the data. `npm run dev` starts the app and `npm test` runs the tests. The translation model ([opus-mt-ja-en](https://huggingface.co/Xenova/opus-mt-ja-en), about 115 MB) and the photo reader's files are served by the app itself.
+
+## Stroke order
+
+Run `npm run strokes` once to download the stroke order of each kanji. It comes from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel, under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 ## Pronunciation
 

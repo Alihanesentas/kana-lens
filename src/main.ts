@@ -1,6 +1,7 @@
 import { startApp } from "./app";
 import { createDictionary } from "./dictionary";
 import { createKanjiLookup } from "./kanji";
+import { strokeLoader } from "./strokes";
 import { isNative, readWithMlKit, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { audioPlayer, deviceSpeech, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
@@ -42,5 +43,5 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     return response.json();
   };
   const [split, words, kanji] = await Promise.all([loadWordSplitter("/dict"), json("/dictionary.json"), json("/kanji.json")]);
-  return { split, lookup: createDictionary(words), kanji: createKanjiLookup(kanji) };
-}, translate, readPhoto, undefined, speak);
+  return { split, lookup: createDictionary(words), kanji: createKanjiLookup(kanji), strokes: strokeLoader("/strokes") };
+}, { translate, readPhoto, speak, store: localStorage });

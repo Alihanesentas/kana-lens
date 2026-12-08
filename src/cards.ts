@@ -1,0 +1,199 @@
+// The word cards and what they open to: forms, kanji and stroke order.
+import { conjugate, type Form } from "./conjugate";
+import type { Entry } from "./dictionary";
+import { action, element, listenButton, svgElement, withReadings } from "./dom";
+import { groupByScript } from "./group";
+import type { Kanji } from "./kanji";
+import type { SavedWords } from "./saved";
+import { scriptOf } from "./script";
+import type { Speak } from "./speech";
+import type { LoadStrokes, Strokes } from "./strokes";
+import type { Word } from "./words";
+
+export type Engine = {
+  split: (text: string) => Word[];
+  lookup: (word: Word) => Entry[];
+  kanji?: (char: string) => Kanji | undefined;
+  strokes?: LoadStrokes;
+};
+
+const BOOKMARK =
+  '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' +
+  '<path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
+
+function saveButton(saved: SavedWords, word: Word, meaning: string): HTMLButtonElement {
+  const button = action("", (event) => {
+    event.stopPropagation();
+    saved.toggle({ surface: word.surface, reading: word.reading, romaji: word.romaji, meaning });
+    show();
+  }, "save");
+  const show = () => button.setAttribute("aria-pressed", String(saved.has(word.surface)));
+  button.innerHTML = BOOKMARK;
+  button.setAttribute("aria-label", `Save ${word.surface}`);
+  button.title = "Save word";
+  show();
+  return button;
+}
+
+// Word and reading on top; meanings, grammar and scripts below the line.
+export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, saved?: SavedWords): HTMLElement {
+  const node = element("article");
+  const segments = groupByScript(word.surface);
+  const title = element("h2");
+  title.lang = "ja";
+  title.append(...withReadings(word.surface, word.reading));
+  const line = element("div", "", "word");
+  line.append(title);
+  if (speak) line.append(listenButton(speak, word.spoken ?? word.surface, `Listen to ${word.surface}`));
+  const firstMeaning = entries.flatMap((e) => e.meanings)[0] ?? word.notes?.[0] ?? "";
+  if (saved) line.append(saveButton(saved, word, firstMeaning));
+  const head = element("div", "", "head");
+  head.append(line, element("p", word.romaji, "romaji"), element("p", kind, "class"));
+  const body = element("div", "", "body");
+  node.append(head, body);
+  const scripts = element("p", [...new Set(segments.map((s) => s.script))].join(" + "), "script");
+
+  const notes = word.notes ?? [];
+  if (notes.length > 0) body.append(element("p", notes.join(" · "), "grammar"));
+  // An explained ending needs no dictionary lines.
+  if (word.pos === "助動詞" && notes.length > 0) {
+    body.append(scripts);
+    return node;
+  }
+
+  const meanings = entries.flatMap((e) => e.meanings).slice(0, 3);
+  if (meanings.length === 0) {
+    const label = word.pos === "助動詞" ? "Grammar ending" : "No meaning found";
+    body.prepend(element("p", label, "empty"));
+  } else {
+    const list = element("ul");
+    list.append(...[...new Set(meanings)].map((m) => element("li", m)));
+    body.prepend(list);
+  }
+  body.append(scripts);
+  return node;
+}
+
+// The kanji drawn one stroke after another over a faint copy of itself, each stroke numbered where it starts.
+function strokeDrawing(char: string, { paths, numbers: places }: Strokes): SVGElement {
+  const svg = svgElement("svg", {
+    viewBox: "0 0 109 109",
+    class: "strokes",
+    role: "img",
+    "aria-label": `Stroke order of ${char}, ${paths.length} strokes`,
+  });
+  const ghost = svgElement("g", { class: "ghost" });
+  const ink = svgElement("g", { class: "ink" });
+  const numbers = svgElement("g", { class: "numbers" });
+  paths.forEach((d, i) => {
+    ghost.append(svgElement("path", { d }));
+    const stroke = svgElement("path", { d, pathLength: "1" });
+    stroke.style.setProperty("--i", String(i));
+    ink.append(stroke);
+    const place = places[i];
+    if (!place) return;
+    const number = svgElement("text", { x: String(place[0]), y: String(place[1]) });
+    number.textContent = String(i + 1);
+    number.style.setProperty("--i", String(i));
+    numbers.append(number);
+  });
+  svg.append(ghost, ink, numbers);
+  return svg;
+}
+
+function taught(grade?: number): string | undefined {
+  if (grade === undefined) return undefined;
+  if (grade <= 6) return `school grade ${grade}`;
+  return grade === 8 ? "secondary school" : "used in names";
+}
+
+function kanjiPart(char: string, kanji?: Kanji, speak?: Speak, strokes?: LoadStrokes): HTMLElement {
+  const node = element("li");
+  const big = element("span", char, "char");
+  big.lang = "ja";
+  strokes?.(char).then((found) => {
+    if (!found?.paths.length) return;
+    // A new drawing restarts the animation.
+    const draw = action("", (event) => {
+      event.stopPropagation();
+      draw.replaceChildren(strokeDrawing(char, found));
+    }, "draw");
+    draw.setAttribute("aria-label", `Play the stroke order of ${char} again`);
+    draw.title = "Play again";
+    draw.append(strokeDrawing(char, found));
+    big.replaceWith(draw);
+  });
+  const info = element("div");
+  if (!kanji) {
+    info.append(element("p", "No details for this character", "empty"));
+  } else {
+    const readings = element("p", "", "readings");
+    readings.lang = "ja";
+    // KANJIDIC marks the kana ending of a reading with a dot: た.べる.
+    [...kanji.on, ...kanji.kun].forEach((reading, i) => {
+      if (i > 0) readings.append("、");
+      const [stem, ending] = reading.split(".");
+      readings.append(stem!);
+      if (ending) readings.append(element("span", ending, "okurigana"));
+    });
+    const facts = [`${kanji.strokes} strokes`, taught(kanji.grade), kanji.frequency && `#${kanji.frequency} by frequency`];
+    info.append(
+      element("p", kanji.meanings.join(", "), "meaning"),
+      readings,
+      element("p", facts.filter(Boolean).join(" · "), "strokes"),
+    );
+  }
+  node.append(big, info);
+  // Dots and dashes in KANJIDIC readings mark where the kana ending starts.
+  const sounds = kanji ? [...kanji.on, ...kanji.kun].map((r) => r.replace(/[.\-]/g, "")) : [];
+  if (speak && sounds.length > 0) node.append(listenButton(speak, sounds.join("、"), `Listen to the readings of ${char}`));
+  return node;
+}
+
+function formsTable(forms: Form[]): HTMLElement {
+  const table = element("table", "", "forms");
+  const body = element("tbody");
+  for (const { label, form } of forms) {
+    const row = element("tr");
+    const value = element("td", form);
+    value.lang = "ja";
+    row.append(element("th", label), value);
+    body.append(row);
+  }
+  table.append(body);
+  return table;
+}
+
+// Clicking a card opens what lies behind its word: the forms of a verb or adjective,
+// and the kanji it is written with.
+export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?: Speak): HTMLElement {
+  const chars = engine.kanji ? [...word.surface].filter((c) => scriptOf(c) === "kanji") : [];
+  const forms = word.conjugation ? conjugate(word.base, word.conjugation, word.pos) : undefined;
+  if (chars.length === 0 && !forms) return node;
+  node.tabIndex = 0;
+  node.setAttribute("role", "button");
+  node.setAttribute("aria-expanded", "false");
+  node.classList.add("opens");
+  const toggle = () => {
+    const open = node.getAttribute("aria-expanded") !== "true";
+    node.setAttribute("aria-expanded", String(open));
+    node.querySelector(".more")?.remove();
+    if (!open) return;
+    const more = element("div", "", "more");
+    if (forms) more.append(formsTable(forms));
+    if (chars.length > 0) {
+      const list = element("ul", "", "parts");
+      list.append(...chars.map((c) => kanjiPart(c, engine.kanji!(c), speak, engine.strokes)));
+      more.append(list);
+    }
+    node.append(more);
+  };
+  node.addEventListener("click", toggle);
+  node.addEventListener("keydown", (event) => {
+    // Keys pressed on a button inside the card belong to that button.
+    if (event.target !== node || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    toggle();
+  });
+  return node;
+}

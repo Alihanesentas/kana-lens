@@ -82,13 +82,80 @@ textarea {
   resize: vertical;
 }
 
+.recent { margin-top: 0.75rem; }
+.recent .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.recent .list { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.375rem; }
+.recent button {
+  max-width: 100%;
+  padding: 0.3rem 0.75rem;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+.recent button:hover { border-color: var(--muted); }
+.saved { margin-top: 1rem; }
+.saved .heading { display: flex; align-items: center; justify-content: space-between; }
+.review {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+  padding: 1.25rem 1rem 1rem;
+  text-align: center;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.review .count { color: var(--muted); font-size: 0.75rem; }
+.review .front { font-size: 2.5rem; line-height: 1.6; }
+.review .answer { display: grid; justify-items: center; gap: 0.125rem; }
+.review .answer .meaning { font-size: 1.0625rem; }
+.review .controls { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.review button.close { padding: 0.25rem 0.75rem; color: var(--muted); font-size: 0.8125rem; border: 0; }
+.review .done { font-size: 1.125rem; }
+.saved .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.saved ul { margin: 0.375rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.saved li {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(4rem, auto) 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved button.word { padding: 0.25rem 0; font-size: 1.125rem; font-weight: 400; text-align: left; border: 0; }
+.saved button.word:hover { color: var(--seal); }
+.saved .romaji { font-size: 0.875rem; }
+.saved .meaning { overflow: hidden; font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
+.saved button.remove { padding: 0.125rem 0.5rem; color: var(--muted); border: 0; }
+.saved button.remove:hover { color: var(--seal); }
 .sentence { padding: 1rem 0 1.25rem; }
-.original { font-size: 1.375rem; white-space: pre-wrap; }
+
+/* The kana chart, opened from below the box. */
+details.kana { margin-top: 1rem; }
+details.kana summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.chart .tabs { display: flex; gap: 0.375rem; margin: 0.625rem 0; }
+.chart .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.375rem; }
+button.kana {
+  display: grid;
+  justify-items: center;
+  padding: 0.375rem 0 0.3rem;
+  background: var(--raised);
+  border-radius: 6px;
+}
+button.kana:hover { border-color: var(--muted); }
+button.kana .char { font-size: 1.5rem; line-height: 1.2; }
+button.kana .romaji { color: var(--muted); font-size: 0.6875rem; }
+button.kana.hiragana .char { color: var(--hiragana); }
+button.kana.katakana .char { color: var(--katakana); }
+.original { font-size: 1.375rem; line-height: 2.1; white-space: pre-wrap; }
 .romaji { color: var(--muted); }
 .translation { margin-top: 0.5rem; font-size: 1.0625rem; }
 
 /* Word cards sit three to a row; more rows follow below. */
-section { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
 article {
   display: flex;
   flex-direction: column;
@@ -99,8 +166,72 @@ article {
 }
 .head { text-align: center; padding: 1rem 0.75rem 0.75rem; border-bottom: 1px solid var(--line); }
 h2 { font-size: 1.75rem; font-weight: 500; line-height: 1.3; }
-.word, .line { display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
-.line { justify-content: flex-start; }
+.line { display: flex; gap: 0.375rem; }
+/* The listen button sits in the corner, so the word stays centred. */
+.head { position: relative; }
+.word button.listen { position: absolute; top: 0.5rem; right: 0.5rem; }
+.word button.save {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: inline-grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.word button.save svg { fill: none; }
+.word button.save:hover { color: var(--seal); border-color: var(--seal); }
+.word button.save[aria-pressed="true"] { color: var(--seal); border-color: var(--seal); }
+.word button.save[aria-pressed="true"] svg { fill: currentColor; }
+.line { justify-content: space-between; align-items: flex-start; }
+.tools { display: flex; gap: 0.375rem; flex: none; padding-top: 0.25rem; }
+button.toggle { padding: 0.25rem 0.625rem; font-size: 0.75rem; color: var(--muted); border-radius: 999px; }
+button.toggle[aria-pressed="true"] { color: var(--seal); border-color: var(--seal); }
+
+/* Readings over kanji. Hidden ones keep their space so the text does not jump. */
+ruby { ruby-position: over; }
+rt { font-size: 0.5em; color: var(--muted); font-family: system-ui, sans-serif; letter-spacing: 0; }
+.no-furigana rt { visibility: hidden; }
+
+/* A word of the sentence and its card point at each other. */
+.original .w { border-radius: 3px; cursor: pointer; transition: background-color 0.15s; }
+.original .w:hover, .original .w.lit { background: color-mix(in srgb, var(--seal) 18%, transparent); }
+article.flash { animation: flash 0.9s ease-out; }
+article.lit { border-color: var(--seal); }
+.phrase:hover { border-color: var(--seal); }
+@keyframes flash { from { box-shadow: 0 0 0 3px var(--seal); } to { box-shadow: 0 0 0 3px transparent; } }
+
+/* The sentence cut into phrases, each with its role underneath. */
+.phrases { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.phrase {
+  display: grid;
+  justify-items: center;
+  padding: 0.25rem 0.625rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.phrase .text { font-size: 1rem; }
+.phrase .role { color: var(--seal); font-size: 0.6875rem; white-space: nowrap; }
+
+/* How much of the sentence each script makes up. */
+.mix { margin: 0.75rem 0 0; }
+.mix .bar { display: flex; height: 4px; gap: 2px; border-radius: 2px; overflow: hidden; }
+.mix .bar .kanji { background: var(--kanji); }
+.mix .bar .hiragana { background: var(--hiragana); }
+.mix .bar .katakana { background: var(--katakana); }
+.mix figcaption { display: flex; gap: 0.875rem; margin-top: 0.375rem; font-size: 0.75rem; }
+.mix figcaption span::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.3rem;
+  border-radius: 1px;
+  background: currentColor;
+}
 button.listen {
   display: inline-grid;
   place-items: center;
@@ -131,9 +262,13 @@ article.opens { cursor: pointer; }
 article.opens:hover { border-color: var(--muted); }
 article.opens:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
 article[aria-expanded="true"] { grid-column: 1 / -1; border-color: var(--seal); }
+.forms { margin: 0 0.75rem 0.75rem; border-collapse: collapse; font-size: 0.9375rem; }
+.forms th { padding: 0.25rem 1.25rem 0.25rem 0; color: var(--muted); font-size: 0.75rem; font-weight: 500; text-align: left; }
+.forms td { padding: 0.25rem 0; }
+.forms tr + tr { border-top: 1px solid var(--line); }
 .parts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   gap: 0.5rem;
   margin: 0;
   padding: 0 0.75rem 0.75rem;
@@ -141,8 +276,39 @@ article[aria-expanded="true"] { grid-column: 1 / -1; border-color: var(--seal); 
 }
 .parts li { display: flex; gap: 0.75rem; align-items: center; padding: 0.625rem; border: 1px solid var(--line); border-radius: 6px; }
 .parts .char { font-size: 2.25rem; line-height: 1; }
+
+/* Stroke order: each stroke is drawn in turn over a faint copy of the kanji. */
+button.draw { flex: none; padding: 0; width: 6rem; height: 6rem; border: 0; border-radius: 4px; }
+button.draw:hover { background: color-mix(in srgb, var(--line) 35%, transparent); }
+svg.strokes { display: block; width: 100%; height: 100%; }
+.strokes path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; }
+.strokes .ghost path { stroke: var(--line); }
+.strokes .ink path {
+  stroke: var(--kanji);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 0.35s ease-in-out forwards;
+  animation-delay: calc(var(--i) * 0.4s + 0.2s);
+}
+.strokes .numbers text {
+  fill: var(--seal);
+  font: 700 9px system-ui, sans-serif;
+  /* A rim in the card colour keeps a number readable where it crosses a stroke. */
+  stroke: var(--raised);
+  stroke-width: 3px;
+  paint-order: stroke;
+  opacity: 0;
+  animation: appear 0.2s forwards;
+  animation-delay: calc(var(--i) * 0.4s + 0.2s);
+}
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes appear { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .strokes .ink path, .strokes .numbers text { animation: none; stroke-dashoffset: 0; opacity: 1; }
+}
 .parts .meaning { font-weight: 500; }
 .parts .readings { color: var(--muted); font-size: 0.875rem; }
+.parts .okurigana { opacity: 0.55; }
 .parts .strokes { color: var(--muted); font-size: 0.75rem; }
-@media (max-width: 28rem) { section { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 28rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .credit { margin-top: 2rem; color: var(--muted); font-size: 0.75rem; text-align: center; }

@@ -18,4 +18,13 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [ ] Try photo reading and translation on a real phone (finishes step 7)
 - [x] Update the README
 - [x] Dark theme, plainer layout and live camera scanning
+- [x] Kanji details, word classes and pronunciation
+- [x] Furigana and the share of each script
+- [x] Recent texts, kept on the device
+- [x] Stroke order of each kanji (KanjiVG)
+- [x] Saved words, flashcard review and Anki export
+- [x] Forms of verbs and adjectives
+- [x] Kana chart
+- [x] Sentence words and cards point at each other
+- [x] Sentence structure: phrases and their roles
 - [ ] Merge the `android` branch into `main`
