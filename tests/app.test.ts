@@ -208,13 +208,11 @@ describe("the kanji of a word", () => {
     expect(parts(app.root)).toHaveLength(2);
   });
 
-  test("are not offered for words without kanji", async () => {
+  test("are shown in order with the kana between them", async () => {
     const app = await withKanji();
-    app.type("ねこ");
-    const card = app.root.querySelector("article")!;
-    expect(card.hasAttribute("aria-expanded")).toBe(false);
-    card.click();
-    expect(parts(app.root)).toEqual([]);
+    app.type("東の京");
+    app.root.querySelector("article")!.click();
+    expect(parts(app.root).map((p) => p![0])).toEqual(["東", "の", "京"]);
   });
 
   test("say so when a character is not in the dictionary", async () => {
@@ -222,6 +220,54 @@ describe("the kanji of a word", () => {
     app.type("東鬱");
     app.root.querySelector("article")!.click();
     expect(parts(app.root)[1]).toContain("No details");
+  });
+});
+
+describe("the kana of a word", () => {
+  const parts = (root: HTMLElement) => [...root.querySelectorAll(".parts li")].map((li) => li.textContent);
+  const opened = async (text: string, speak?: (text: string) => void) => {
+    const app = await open(undefined, undefined, undefined, undefined, speak);
+    app.type(text);
+    app.root.querySelector("article")!.click();
+    return app;
+  };
+
+  test("open on any card, also one without kanji", async () => {
+    const app = await opened("ねこ");
+    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBe("true");
+    const [ne, ko] = parts(app.root);
+    expect(ne).toContain("ね");
+    expect(ne).toContain("ne");
+    expect(ne).toContain("hiragana");
+    expect(ko).toContain("ko");
+  });
+
+  test("keep a small ya, yu or yo with the kana before it", async () => {
+    const app = await opened("きゃく");
+    expect(parts(app.root)).toHaveLength(2);
+    expect(parts(app.root)[0]).toContain("きゃ");
+    expect(parts(app.root)[0]).toContain("kya");
+  });
+
+  test("explain the small tsu and the long vowel mark", async () => {
+    const app = await opened("ロッコー");
+    const [, tsu, , long] = parts(app.root);
+    expect(tsu).toContain("katakana");
+    expect(tsu).toContain("doubles the next consonant");
+    expect(long).toContain("lengthens the vowel before it");
+  });
+
+  test("can be listened to one by one", async () => {
+    const speak = vi.fn();
+    const app = await opened("ねこ", speak);
+    app.root.querySelectorAll<HTMLButtonElement>(".parts button.listen")[1]!.click();
+    expect(speak).toHaveBeenCalledWith("こ");
+  });
+
+  test("leave out what is neither kana nor kanji", async () => {
+    const app = await open();
+    app.type("2");
+    expect(app.root.querySelector("article")!.hasAttribute("aria-expanded")).toBe(false);
   });
 });
 
@@ -250,7 +296,8 @@ describe("the forms of a verb or adjective", () => {
   test("are not offered for a word that does not change", async () => {
     const app = await open(async () => engine2);
     app.type("ねこ");
-    expect(app.root.querySelector("article")!.hasAttribute("aria-expanded")).toBe(false);
+    app.root.querySelector("article")!.click();
+    expect(forms(app.root)).toEqual([]);
   });
 });
 
@@ -569,7 +616,7 @@ describe("saved words", () => {
     save(app.root).click();
     expect(save(app.root).getAttribute("aria-pressed")).toBe("true");
     expect(kept(store)).toEqual([{ surface: "食べ物", reading: "食べ物", romaji: "r-食べ物", meaning: "food" }]);
-    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBeNull();
+    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBe("false");
   });
 
   test("are removed with a second press", async () => {

@@ -4,6 +4,7 @@ import type { Entry } from "./dictionary";
 import { action, element, listenButton, svgElement, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
+import { toRomaji } from "./romaji";
 import type { SavedWords } from "./saved";
 import { scriptOf } from "./script";
 import type { Speak } from "./speech";
@@ -101,6 +102,18 @@ function strokeDrawing(char: string, { paths, numbers: places }: Strokes): SVGEl
   return svg;
 }
 
+// A new drawing restarts the animation.
+function strokeButton(char: string, found: Strokes): HTMLButtonElement {
+  const draw = action("", (event) => {
+    event.stopPropagation();
+    draw.replaceChildren(strokeDrawing(char, found));
+  }, "draw");
+  draw.setAttribute("aria-label", `Play the stroke order of ${char} again`);
+  draw.title = "Play again";
+  draw.append(strokeDrawing(char, found));
+  return draw;
+}
+
 function taught(grade?: number): string | undefined {
   if (grade === undefined) return undefined;
   if (grade <= 6) return `school grade ${grade}`;
@@ -112,16 +125,7 @@ function kanjiPart(char: string, kanji?: Kanji, speak?: Speak, strokes?: LoadStr
   const big = element("span", char, "char");
   big.lang = "ja";
   strokes?.(char).then((found) => {
-    if (!found?.paths.length) return;
-    // A new drawing restarts the animation.
-    const draw = action("", (event) => {
-      event.stopPropagation();
-      draw.replaceChildren(strokeDrawing(char, found));
-    }, "draw");
-    draw.setAttribute("aria-label", `Play the stroke order of ${char} again`);
-    draw.title = "Play again";
-    draw.append(strokeDrawing(char, found));
-    big.replaceWith(draw);
+    if (found?.paths.length) big.replaceWith(strokeButton(char, found));
   });
   const info = element("div");
   if (!kanji) {
@@ -150,6 +154,51 @@ function kanjiPart(char: string, kanji?: Kanji, speak?: Speak, strokes?: LoadStr
   return node;
 }
 
+// A small ya, yu or yo is read together with the kana before it: きゃ.
+const GLIDE = /^[ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]$/;
+
+// The characters of a word that can be looked into: each kanji, and each kana sound.
+export function characters(surface: string): string[] {
+  const found: string[] = [];
+  for (const char of surface) {
+    const script = scriptOf(char);
+    if (script === "other") continue;
+    const last = found.at(-1);
+    if (last && GLIDE.test(char) && scriptOf(last) !== "kanji" && [...last].length === 1) found[found.length - 1] = last + char;
+    else found.push(char);
+  }
+  return found;
+}
+
+const MARKS: Record<string, [string, string]> = {
+  っ: ["small tsu", "doubles the next consonant"],
+  ッ: ["small tsu", "doubles the next consonant"],
+  ー: ["long vowel mark", "lengthens the vowel before it"],
+};
+
+function kanaPart(sound: string, speak?: Speak, strokes?: LoadStrokes): HTMLElement {
+  const node = element("li");
+  const big = element("span", sound, "char");
+  big.lang = "ja";
+  const info = element("div");
+  const mark = MARKS[sound];
+  const script = scriptOf([...sound][0]!);
+  info.append(
+    element("p", mark ? mark[0] : toRomaji(sound), "meaning"),
+    element("p", mark ? `${script} · ${mark[1]}` : script, "strokes"),
+  );
+  node.append(big, info);
+  if ([...sound].length === 1) {
+    strokes?.(sound).then((found) => {
+      if (!found?.paths.length) return;
+      big.replaceWith(strokeButton(sound, found));
+      info.lastElementChild!.append(` · ${found.paths.length} ${found.paths.length === 1 ? "stroke" : "strokes"}`);
+    });
+  }
+  if (speak && !mark) node.append(listenButton(speak, sound, `Listen to ${sound}`));
+  return node;
+}
+
 function formsTable(forms: Form[]): HTMLElement {
   const table = element("table", "", "forms");
   const body = element("tbody");
@@ -165,9 +214,9 @@ function formsTable(forms: Form[]): HTMLElement {
 }
 
 // Clicking a card opens what lies behind its word: the forms of a verb or adjective,
-// and the kanji it is written with.
+// and each kanji and kana it is written with.
 export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?: Speak): HTMLElement {
-  const chars = engine.kanji ? [...word.surface].filter((c) => scriptOf(c) === "kanji") : [];
+  const chars = characters(word.surface);
   const forms = word.conjugation ? conjugate(word.base, word.conjugation, word.pos) : undefined;
   if (chars.length === 0 && !forms) return node;
   node.tabIndex = 0;
@@ -183,7 +232,13 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
     if (forms) more.append(formsTable(forms));
     if (chars.length > 0) {
       const list = element("ul", "", "parts");
-      list.append(...chars.map((c) => kanjiPart(c, engine.kanji!(c), speak, engine.strokes)));
+      list.append(
+        ...chars.map((c) =>
+          scriptOf([...c][0]!) === "kanji"
+            ? kanjiPart(c, engine.kanji?.(c), speak, engine.strokes)
+            : kanaPart(c, speak, engine.strokes),
+        ),
+      );
       more.append(list);
     }
     node.append(more);
