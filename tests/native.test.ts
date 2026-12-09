@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
-import { nativeReader, nativeTranslator } from "../src/native";
+import { Language, nativeReader, nativeTranslator } from "../src/native";
 
 const photo = new Blob(["abc"], { type: "image/jpeg" });
 
@@ -44,6 +44,21 @@ describe("translating with ML Kit", () => {
     await translate("犬");
     expect(translation.downloadModel.mock.calls).toEqual([[{ language: "ja" }]]);
     expect(translation.translate).toHaveBeenCalledWith({ text: "犬", sourceLanguage: "ja", targetLanguage: "en" });
+  });
+
+  test("translates English into Japanese, also text without Japanese in it", async () => {
+    const translation = plugin();
+    const translate = nativeTranslator(translation, Language.English, Language.Japanese);
+    expect(await translate("I like cats")).toBe("en:I like cats");
+    expect(translation.downloadModel.mock.calls).toEqual([[{ language: "ja" }]]);
+    expect(translation.translate).toHaveBeenCalledWith({ text: "I like cats", sourceLanguage: "en", targetLanguage: "ja" });
+  });
+
+  test("downloads both Turkish and Japanese to turn Turkish into Japanese", async () => {
+    const translation = plugin();
+    await nativeTranslator(translation, Language.Turkish, Language.Japanese)("kedi");
+    expect(translation.downloadModel.mock.calls).toEqual([[{ language: "tr" }], [{ language: "ja" }]]);
+    expect(translation.translate).toHaveBeenCalledWith({ text: "kedi", sourceLanguage: "tr", targetLanguage: "ja" });
   });
 
   test("tries the download again after a failure", async () => {

@@ -1,6 +1,6 @@
 # kana-lens
 
-Reads Japanese text, typed or scanned with the camera. The text is shown with furigana, cut into phrases that name their role in the sentence (subject, object, topic, predicate…), and split into words. Each word gets its script (hiragana, katakana, kanji), romaji, English meaning, word class and grammar notes; a card opens to the forms of a verb or adjective and to the kanji the word is written with, each drawn stroke by stroke. A translation of the whole text and spoken pronunciation come with it.
+Reads Japanese text, typed or scanned with the camera. The text is shown with furigana, cut into phrases that name their role in the sentence (subject, object, topic, predicate…), and split into words. Each word gets its script (hiragana, katakana, kanji), romaji, English meaning, word class and grammar notes; a card opens to the forms of a verb or adjective and to the kanji the word is written with, each drawn stroke by stroke. A translation of the whole text and spoken pronunciation come with it. In the Android app, English or Turkish can be typed too: it is turned into Japanese, and the Japanese is read the same way.
 
 Words can be saved, reviewed as flashcards and exported to Anki. Recent texts and saved words stay on the device. A kana chart is there for learning the two alphabets.
 

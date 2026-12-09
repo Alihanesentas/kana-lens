@@ -38,14 +38,18 @@ export function nativeReader(files: Files, recognition: Recognition): ReadPhoto 
   };
 }
 
-export function nativeTranslator(translation: Translator): Translate {
+// English is built into ML Kit; any other language is downloaded the first time.
+export function nativeTranslator(translation: Translator, from = Language.Japanese, to = Language.English): Translate {
+  const models = [from, to].filter((language) => language !== Language.English);
+  // Going out of Japanese, only the Japanese sentences need translating; going into it, all of them do.
+  const needed = from === Language.Japanese ? undefined : () => true;
   return createTranslator(async () => {
-    await translation.downloadModel({ language: Language.Japanese });
-    return async (text) =>
-      (await translation.translate({ text, sourceLanguage: Language.Japanese, targetLanguage: Language.English })).text;
-  });
+    for (const language of models) await translation.downloadModel({ language });
+    return async (text) => (await translation.translate({ text, sourceLanguage: from, targetLanguage: to })).text;
+  }, needed);
 }
 
 export const isNative = () => Capacitor.isNativePlatform();
 export const readWithMlKit = () => nativeReader(Filesystem, TextRecognition);
-export const translateWithMlKit = () => nativeTranslator(Translation);
+export const translateWithMlKit = (from?: Language, to?: Language) => nativeTranslator(Translation, from, to);
+export { Language };

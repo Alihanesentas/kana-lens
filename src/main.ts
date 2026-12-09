@@ -3,7 +3,7 @@ import { createDictionary } from "./dictionary";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, readWithMlKit, translateWithMlKit } from "./native";
+import { isNative, Language, readWithMlKit, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { audioPlayer, deviceSpeech, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
 import { workerTranslator } from "./translator";
@@ -15,6 +15,10 @@ const translate = isNative()
   ? translateWithMlKit()
   : workerTranslator(() => new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module" }));
 const readPhoto = isNative() ? readWithMlKit() : readWithTesseract;
+// Only ML Kit can turn English and Turkish into Japanese; the browser has no model small enough.
+const toJapanese = isNative()
+  ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
+  : undefined;
 
 // VOICEVOX speaks when it runs on this computer; otherwise the system voice does.
 const VOICEVOX = "http://localhost:50021";
@@ -49,4 +53,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     json("/kanji.json"),
   ]);
   return { split, lookup: createDictionary(words), kanji: createKanjiLookup(kanji), strokes: strokeLoader("/strokes") };
-}, { translate, readPhoto, speak, store: localStorage });
+}, { translate, toJapanese, readPhoto, speak, store: localStorage });

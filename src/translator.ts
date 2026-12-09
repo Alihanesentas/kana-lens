@@ -12,7 +12,8 @@ const sentences = (text: string) => text.match(/[^。！？!?\n]+[。！？!?]*/
 // Given numbers or English, the model makes things up.
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 
-export function createTranslator(load: () => Promise<Translate>): Translate {
+// `needed` picks the sentences worth sending; by default, those with Japanese in them.
+export function createTranslator(load: () => Promise<Translate>, needed = (sentence: string) => JAPANESE.test(sentence)): Translate {
   let model: Promise<Translate> | undefined;
   return async (text) => {
     model ??= load().catch((error) => {
@@ -21,7 +22,7 @@ export function createTranslator(load: () => Promise<Translate>): Translate {
     });
     const translate = await model;
     const results: string[] = [];
-    for (const sentence of sentences(text)) results.push(JAPANESE.test(sentence) ? await translate(sentence) : sentence);
+    for (const sentence of sentences(text)) results.push(needed(sentence) ? await translate(sentence) : sentence);
     return results.join(" ");
   };
 }

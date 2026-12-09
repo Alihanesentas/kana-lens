@@ -968,3 +968,134 @@ describe("scanning with the camera", () => {
     expect(text(app.root)).toBe("犬");
   });
 });
+
+describe("translating into Japanese", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const pause = () => vi.advanceTimersByTimeAsync(1000);
+  const choices = (root: HTMLElement) => [...root.querySelectorAll(".from button")].map((b) => b.textContent);
+  const choose = (root: HTMLElement, name: string) =>
+    [...root.querySelectorAll<HTMLButtonElement>(".from button")].find((b) => b.textContent === name)!.click();
+  const chosen = (root: HTMLElement) => root.querySelector(".from [aria-pressed=true]")?.textContent;
+
+  async function withTranslators(en: (text: string) => Promise<string>, tr = en, readPhoto?: (photo: Blob) => Promise<string>, store?: Store) {
+    const root = document.createElement("div");
+    const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
+    await startApp(root, async () => engine, { toJapanese: { en, tr }, readPhoto, openCamera: camera, store });
+    const type = (text: string) => {
+      const input = root.querySelector("textarea")!;
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+    };
+    const cards = () => [...root.querySelectorAll("article")];
+    return { root, type, cards };
+  }
+
+  test("is not offered without a translator into Japanese", async () => {
+    const app = await open();
+    expect(app.root.querySelector(".from")).toBeNull();
+  });
+
+  test("offers Japanese, English and Turkish, starting with Japanese", async () => {
+    const app = await withTranslators(async () => "");
+    expect(choices(app.root)).toEqual(["日本語", "English", "Türkçe"]);
+    expect(chosen(app.root)).toBe("日本語");
+  });
+
+  test("turns English into Japanese and reads the result", async () => {
+    const en = vi.fn(async () => "猫 好き");
+    const app = await withTranslators(en);
+    choose(app.root, "English");
+    expect(app.root.querySelector("textarea")!.placeholder).toContain("English");
+    app.type("I like cats");
+    expect(app.cards()).toHaveLength(0);
+    await pause();
+    expect(en).toHaveBeenCalledWith("I like cats");
+    expect(app.cards()).toHaveLength(2);
+    expect(app.root.querySelector(".sentence")!.textContent).toContain("猫");
+  });
+
+  test("uses the Turkish translator for Turkish", async () => {
+    const en = vi.fn(async () => "犬");
+    const tr = vi.fn(async () => "猫");
+    const app = await withTranslators(en, tr);
+    choose(app.root, "Türkçe");
+    app.type("kedi");
+    await pause();
+    expect(tr).toHaveBeenCalledWith("kedi");
+    expect(en).not.toHaveBeenCalled();
+    expect(app.cards()).toHaveLength(1);
+  });
+
+  test("waits until typing stops", async () => {
+    const en = vi.fn(async () => "猫");
+    const app = await withTranslators(en);
+    choose(app.root, "English");
+    app.type("c");
+    await vi.advanceTimersByTimeAsync(100);
+    app.type("cat");
+    await pause();
+    expect(en.mock.calls).toEqual([["cat"]]);
+  });
+
+  test("ignores a late answer for old text", async () => {
+    const answers: ((value: string) => void)[] = [];
+    const app = await withTranslators(() => new Promise((resolve) => void answers.push(resolve)));
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    app.type("dog");
+    await pause();
+    answers[1]("犬");
+    answers[0]("猫");
+    await pause();
+    expect(app.root.querySelector(".sentence")!.textContent).toContain("犬");
+    expect(app.root.querySelector(".sentence")!.textContent).not.toContain("猫");
+  });
+
+  test("says so when the translation fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = await withTranslators(async () => {
+      throw new Error("offline");
+    });
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(app.root.querySelector("[role=status]")!.textContent).toContain("not available");
+    expect(app.cards()).toHaveLength(0);
+    vi.restoreAllMocks();
+  });
+
+  test("reads the box as Japanese again when Japanese is chosen", async () => {
+    const app = await withTranslators(async () => "猫 好き");
+    choose(app.root, "English");
+    app.type("食べ物");
+    choose(app.root, "日本語");
+    expect(app.cards()).toHaveLength(1);
+  });
+
+  test("switches back to Japanese for a scanned text", async () => {
+    const en = vi.fn(async () => "x");
+    const app = await withTranslators(en, en, async () => "猫");
+    choose(app.root, "English");
+    [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Scan with camera")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Capture")!.click();
+    await pause();
+    expect(chosen(app.root)).toBe("日本語");
+    expect(en).not.toHaveBeenCalled();
+    expect(app.cards()).toHaveLength(1);
+  });
+
+  test("keeps the Japanese text among the recent texts", async () => {
+    const data = new Map<string, string>();
+    const store: Store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+    const app = await withTranslators(async () => "猫 好き", undefined, undefined, store);
+    choose(app.root, "English");
+    app.type("I like cats");
+    await pause();
+    await pause();
+    expect(JSON.parse(data.get("recent")!)).toEqual(["猫 好き"]);
+  });
+});
