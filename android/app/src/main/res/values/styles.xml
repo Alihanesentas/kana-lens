@@ -2,7 +2,7 @@
 <resources>
 
     <!-- The app is dark only, like its page. -->
-    <style name="AppTheme" parent="Theme.AppCompat.DarkActionBar">
+    <style name="AppTheme" parent="Theme.AppCompat">
         <item name="colorPrimary">@color/page</item>
         <item name="colorPrimaryDark">@color/page</item>
         <item name="colorAccent">@color/colorAccent</item>
