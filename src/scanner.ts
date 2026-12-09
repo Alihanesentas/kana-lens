@@ -2,6 +2,7 @@ import type { Camera, OpenCamera } from "./camera";
 import { action, element, svgElement } from "./dom";
 import type { Box, Found, ReadPhoto } from "./ocr";
 import { cleanOcrText, japaneseOnly } from "./ocr-text";
+import { hasJapanese } from "./script";
 
 // Time between two readings in the browser, so the computer is not kept busy.
 const REST = 300;
@@ -9,11 +10,32 @@ const AFTER_FAILURE = 1000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const count = (text: string, letters: RegExp) => text.match(letters)?.length ?? 0;
+const KANA_AND_KANJI = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu;
+const LATIN = /\p{Script=Latin}/gu;
+
+// A word of a sign belongs to its Japanese when it has more kana and kanji than Latin letters,
+// or no letters at all, as a time or a price. "Tokyoの" is English with a stray kana read in.
+const partOfJapanese = (word: string) => count(word, KANA_AND_KANJI) >= count(word, LATIN);
+
+const around = (boxes: Box[]): Box => ({
+  left: Math.min(...boxes.map((b) => b.left)),
+  top: Math.min(...boxes.map((b) => b.top)),
+  right: Math.max(...boxes.map((b) => b.right)),
+  bottom: Math.max(...boxes.map((b) => b.bottom)),
+});
+
 // The Japanese of each text found. A block is one sign or paragraph, so its lines are joined.
+// When the words of a block are known, the box is drawn around its Japanese words only,
+// not around the English written next to them.
 export function japaneseTexts(found: Found[]): Found[] {
-  return found.flatMap(({ text, box }) => {
-    const japanese = japaneseOnly(cleanOcrText(text)).replaceAll("\n", "");
-    return japanese ? [{ text: japanese, box }] : [];
+  return found.flatMap(({ text, box, words }) => {
+    const kept = words?.filter((w) => partOfJapanese(w.text));
+    const source = kept ? kept.map((w) => w.text).join(" ") : text;
+    const japanese = japaneseOnly(cleanOcrText(source)).replaceAll("\n", "");
+    if (!hasJapanese(japanese)) return [];
+    const boxes = kept?.flatMap((w) => (w.box ? [w.box] : []));
+    return [{ text: japanese, box: boxes?.length ? around(boxes) : box }];
   });
 }
 
@@ -120,7 +142,7 @@ export function webSource(openCamera: OpenCamera, readPhoto: ReadPhoto): Source 
 
 type Listener = { remove: () => Promise<void> };
 type Place = { left: number; top: number; width: number; height: number; viewport: number };
-type Block = { text: string; left: number; top: number; right: number; bottom: number };
+type Block = { text: string; left: number; top: number; right: number; bottom: number; words?: Block[] };
 
 // LiveTextPlugin.java: the phone's own camera, read by ML Kit as it runs.
 export type LiveText = {
@@ -133,6 +155,12 @@ export type LiveText = {
   addListener(event: "texts", listener: (reading: { blocks: Block[] }) => void): Promise<Listener>;
   addListener(event: "tap", listener: (tap: { index: number }) => void): Promise<Listener>;
 };
+
+const found = ({ text, words, left, top, right, bottom }: Block): Found => ({
+  text,
+  box: { left, top, right, bottom },
+  ...(words ? { words: words.map(found) } : {}),
+});
 
 // The phone shows the camera itself, over the place the page keeps for it.
 export function nativeSource(live: LiveText): Source {
@@ -155,7 +183,7 @@ export function nativeSource(live: LiveText): Source {
       screen = place;
       unlisten();
       listeners = [
-        live.addListener("texts", ({ blocks }) => heard.read(blocks.map(({ text, ...box }) => ({ text, box })))),
+        live.addListener("texts", ({ blocks }) => heard.read(blocks.map(found))),
         live.addListener("tap", ({ index }) => heard.tapped(index)),
       ];
       window.addEventListener("resize", replace);

@@ -3,7 +3,8 @@ import { loadOnce } from "./load-once";
 // Where a text was found in the photo, in its pixels.
 export type Box = { left: number; top: number; right: number; bottom: number };
 // One block of text, such as a sign or a paragraph, with its lines on separate lines.
-export type Found = { text: string; box?: Box };
+// `words` are its words with their own boxes, when the reader gives them.
+export type Found = { text: string; box?: Box; words?: Found[] };
 export type ReadPhoto = (photo: Blob) => Promise<Found[]>;
 
 type Block = {

@@ -281,12 +281,16 @@ public class LiveTextPlugin extends Plugin {
         for (Text.TextBlock block : found) {
             Rect box = block.getBoundingBox();
             if (box == null || !seen.contains(box.centerX(), box.centerY())) continue;
-            JSObject item = new JSObject();
-            item.put("text", block.getText());
-            item.put("left", box.left);
-            item.put("top", box.top);
-            item.put("right", box.right);
-            item.put("bottom", box.bottom);
+            // The words too, so the page can box the Japanese of a sign without its English.
+            JSONArray words = new JSONArray();
+            for (Text.Line line : block.getLines()) {
+                for (Text.Element element : line.getElements()) {
+                    Rect place = element.getBoundingBox();
+                    if (place != null) words.put(item(element.getText(), place));
+                }
+            }
+            JSObject item = item(block.getText(), box);
+            item.put("words", words);
             blocks.put(item);
         }
         JSObject reading = new JSObject();
@@ -294,6 +298,16 @@ public class LiveTextPlugin extends Plugin {
         reading.put("height", height);
         reading.put("blocks", blocks);
         notifyListeners("texts", reading);
+    }
+
+    private static JSObject item(String text, Rect box) {
+        JSObject item = new JSObject();
+        item.put("text", text);
+        item.put("left", box.left);
+        item.put("top", box.top);
+        item.put("right", box.right);
+        item.put("bottom", box.bottom);
+        return item;
     }
 
     private static int top(Text.TextBlock block) {

@@ -66,6 +66,33 @@ describe("the phone's live camera", () => {
     });
   });
 
+  // ML Kit hands over each block with its words, each word with its own box.
+  const word = (text: string, left: number, top: number, right: number, bottom: number) => ({ text, left, top, right, bottom });
+
+  test("boxes only the Japanese words of a block that mixes in English", async () => {
+    const app = await scanning();
+    const exit = { ...block("出口\nEXIT", 0), bottom: 80, words: [word("出口", 0, 10, 40, 30), word("EXIT", 0, 50, 60, 80)] };
+    app.send("texts", { blocks: [exit] });
+    expect(app.text()).toBe("出口");
+    expect(app.live.mark).toHaveBeenLastCalledWith({ boxes: [{ left: 0, top: 10, right: 40, bottom: 30 }] });
+  });
+
+  test("does not take a word mostly in Latin letters for Japanese", async () => {
+    const app = await scanning();
+    const sign = { ...block("Tokyoの\n猫", 0), words: [word("Tokyoの", 0, 10, 50, 20), word("猫", 0, 25, 20, 30)] };
+    app.send("texts", { blocks: [sign, { ...block("Tokyoの", 100), words: [word("Tokyoの", 100, 10, 150, 30)] }] });
+    expect(app.text()).toBe("猫");
+    expect(app.live.mark).toHaveBeenLastCalledWith({ boxes: [{ left: 0, top: 25, right: 20, bottom: 30 }] });
+  });
+
+  test("keeps the times and dates written with the Japanese", async () => {
+    const app = await scanning();
+    const hours = { ...block("10:00から OPEN", 0), words: [word("10:00", 0, 10, 30, 30), word("から", 32, 10, 50, 30), word("OPEN", 60, 10, 90, 30)] };
+    app.send("texts", { blocks: [hours] });
+    expect(app.text()).toBe("10:00から");
+    expect(app.live.mark).toHaveBeenLastCalledWith({ boxes: [{ left: 0, top: 10, right: 50, bottom: 30 }] });
+  });
+
   test("takes a tapped box to its cards", async () => {
     const app = await scanning();
     app.send("texts", { blocks: [block("猫", 0), block("犬", 200)] });
