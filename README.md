@@ -35,7 +35,7 @@ kana-lens reads Japanese for people who are learning it. Point the phone's camer
 - **Turns English and Turkish into Japanese** (Android app), then reads the Japanese the same way.
 - **Speaks** words and sentences with a Japanese voice that comes with the app ([Piper Plus](https://github.com/ayutaz/piper-plus), CSS10 model), the same on every phone and without a network. In the browser, VOICEVOX is used instead when it runs.
 - **Finds Japanese words for English and Turkish ones** in the dictionary, also when they are spelled a little wrong.
-- **Keeps your words**: save them from any card, review them as flashcards, and export them to Anki. Recent texts are kept too.
+- **Keeps your words**: save them from any card and review them as flashcards; a word you know comes back after a day, then three, then a week and longer. Export them to Anki, or back them up to a file and restore them on another phone. Recent texts are kept too.
 - **Has a kana chart** for learning hiragana and katakana, with sound.
 
 ## How it works
