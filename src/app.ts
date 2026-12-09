@@ -173,7 +173,6 @@ export async function startApp(
 
   input.addEventListener("input", () => {
     recent?.showFor(input.value);
-    savedList?.showFor(input.value);
     chart.hidden = input.value.trim() !== "";
     const into = from === "ja" ? undefined : toJapanese?.[from];
     if (into) return readInJapanese(input.value.trim(), into);

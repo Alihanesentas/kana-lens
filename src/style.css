@@ -105,7 +105,8 @@ textarea {
 }
 .recent button:hover { border-color: var(--muted); }
 .saved { margin-top: 1rem; }
-.saved .heading { display: flex; align-items: center; justify-content: space-between; }
+.saved summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.saved .tools { display: flex; justify-content: flex-end; gap: 0.375rem; margin-top: 0.375rem; }
 .review {
   display: grid;
   justify-items: center;
@@ -343,8 +344,8 @@ svg.strokes { display: block; width: 100%; height: 100%; }
 .parts .readings { color: var(--muted); font-size: 0.875rem; }
 .parts .okurigana { opacity: 0.55; }
 .parts .strokes { color: var(--muted); font-size: 0.75rem; }
-/* Asks for a Japanese voice when the phone has none. */
-.notice {
+/* Short messages at the bottom of the screen. */
+.toast, .notice {
   position: fixed;
   inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom));
   max-width: 44rem;
@@ -359,4 +360,6 @@ svg.strokes { display: block; width: 100%; height: 100%; }
   border-radius: 8px;
 }
 .notice p { flex: 1 1 100%; margin: 0; }
+.toast { flex-wrap: nowrap; z-index: 2; }
+.toast p { flex: 1; margin: 0; }
 .credit { margin-top: 2rem; color: var(--muted); font-size: 0.75rem; text-align: center; }

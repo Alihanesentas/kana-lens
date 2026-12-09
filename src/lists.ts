@@ -60,10 +60,26 @@ function exportWords(words: SavedWord[]) {
   setTimeout(() => URL.revokeObjectURL(link.href));
 }
 
-// Saved words, listed while the box is empty, each with its reading and meaning.
+// Says that a word was saved and where it went, for a few seconds.
+let toastShown: HTMLElement | undefined;
+function toast(text: string, show: () => void) {
+  toastShown?.remove();
+  const node = element("div", "", "toast");
+  node.setAttribute("role", "status");
+  node.append(element("p", text), action("Show", () => {
+    node.remove();
+    show();
+  }, "toggle"));
+  document.body.append(node);
+  toastShown = node;
+  setTimeout(() => node.remove(), 4000);
+}
+
+// Saved words, under the text box, each with its reading and meaning.
 export function savedPanel(saved: SavedWords, open: (text: string) => void, speak?: Speak) {
-  const node = element("div", "", "saved");
-  let empty = true;
+  const node = document.createElement("details");
+  node.className = "saved";
+  const summary = element("summary");
   // While reviewing: the words still to answer, and whether the answer is showing.
   let review: { queue: SavedWord[]; revealed: boolean } | undefined;
 
@@ -79,11 +95,9 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
       row.append(name, element("span", word.romaji, "romaji"), element("span", word.meaning, "meaning"), remove);
       list.append(row);
     }
-    const head = element("div", "", "heading");
     const buttons = element("div", "", "tools");
     buttons.append(action("Export", () => exportWords(saved.list()), "toggle"), action("Review", startReview, "toggle"));
-    head.append(element("p", `Saved words (${words.length})`, "label"), buttons);
-    return [head, list];
+    return [buttons, list];
   }
 
   function reviewView(state: NonNullable<typeof review>): HTMLElement {
@@ -139,9 +153,12 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
   }
 
   function render() {
-    node.replaceChildren();
     const words = saved.list();
-    if (!empty) return;
+    node.hidden = words.length === 0;
+    summary.textContent = `Saved words (${words.length})`;
+    node.replaceChildren();
+    if (words.length === 0 && !review) return;
+    node.append(summary);
     if (review) {
       node.append(reviewView(review));
       // The next answer is one key press away.
@@ -149,15 +166,18 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
     } else if (words.length > 0) node.append(...listView(words));
   }
 
-  saved.onChange(render);
+  let count = saved.list().length;
+  saved.onChange(() => {
+    const words = saved.list();
+    if (words.length > count && words[0]) {
+      toast(`${words[0].surface} saved to Saved words`, () => {
+        node.open = true;
+        node.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      });
+    }
+    count = words.length;
+    render();
+  });
   render();
-  return {
-    node,
-    showFor(text: string) {
-      empty = text.trim() === "";
-      // Typing ends a review; it starts over from the list.
-      if (!empty) review = undefined;
-      render();
-    },
-  };
+  return { node };
 }

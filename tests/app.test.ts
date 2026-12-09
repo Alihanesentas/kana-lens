@@ -676,19 +676,41 @@ describe("saved words", () => {
     expect(save(app.root, 1).getAttribute("aria-pressed")).toBe("false");
   });
 
-  test("are listed while the box is empty, newest first", async () => {
+  test("are listed under the text box, newest first, also while reading", async () => {
     const store = memory([{ surface: "猫", reading: "ネコ", romaji: "neko", meaning: "cat" }]);
     const app = await withStore(store);
     app.type("食べ物");
     save(app.root).click();
-    expect(list(app.root)).toEqual([]);
-    app.type("");
     const rows = list(app.root);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain("食べ物");
     expect(rows[0]).toContain("food");
     expect(rows[1]).toContain("neko");
-    expect(app.root.querySelector(".saved .label")!.textContent).toBe("Saved words (2)");
+    expect(app.root.querySelector(".saved summary")!.textContent).toBe("Saved words (2)");
+  });
+
+  test("say where a word went when it is saved", async () => {
+    const app = await withStore(memory());
+    document.body.append(app.root);
+    app.type("食べ物");
+    save(app.root).click();
+    const toast = document.querySelector(".toast")!;
+    expect(toast.textContent).toContain("食べ物 saved to Saved words");
+    const panel = app.root.querySelector<HTMLDetailsElement>(".saved")!;
+    expect(panel.open).toBe(false);
+    [...toast.querySelectorAll("button")].find((b) => b.textContent === "Show")!.click();
+    expect(panel.open).toBe(true);
+    expect(document.querySelector(".toast")).toBeNull();
+    app.root.remove();
+  });
+
+  test("say nothing when a word is taken out", async () => {
+    const app = await withStore(memory([{ surface: "食べ物", reading: "タベモノ", romaji: "tabemono", meaning: "food" }]));
+    document.body.append(app.root);
+    app.type("食べ物");
+    save(app.root).click();
+    expect(document.querySelector(".toast")).toBeNull();
+    app.root.remove();
   });
 
   test("can be removed from the list", async () => {
