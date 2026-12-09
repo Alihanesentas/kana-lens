@@ -1,9 +1,10 @@
 // The Android app reads and translates with Google ML Kit, on the phone itself.
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Script, TextRecognition } from "@capacitor-mlkit/text-recognition";
 import { Language, Translation } from "@capacitor-mlkit/translation";
 import type { ReadPhoto } from "./ocr";
+import type { Speak } from "./speech";
 import { createTranslator, type Translate } from "./translator";
 
 type Files = {
@@ -48,6 +49,19 @@ export function nativeTranslator(translation: Translator, from = Language.Japane
     return async (text) => (await translation.translate({ text, sourceLanguage: from, targetLanguage: to })).text;
   }, needed);
 }
+
+type Voice = { speak: (options: { text: string }) => Promise<void> };
+
+// The phone's own text-to-speech, through JapaneseVoicePlugin.java. `missing` is called when it has no Japanese voice.
+export function nativeSpeech(voice: Voice, missing: () => void): Speak {
+  return (text) =>
+    void voice.speak({ text }).catch((error: { code?: string }) => {
+      if (error?.code === "NO_VOICE") missing();
+      else console.error(error);
+    });
+}
+
+export const JapaneseVoice = registerPlugin<Voice & { install: () => Promise<void> }>("JapaneseVoice");
 
 export const isNative = () => Capacitor.isNativePlatform();
 export const readWithMlKit = () => nativeReader(Filesystem, TextRecognition);

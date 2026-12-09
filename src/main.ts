@@ -3,9 +3,9 @@ import { createDictionary } from "./dictionary";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, Language, readWithMlKit, translateWithMlKit } from "./native";
+import { isNative, JapaneseVoice, Language, nativeSpeech, readWithMlKit, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
-import { audioPlayer, deviceSpeech, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
+import { audioPlayer, deviceSpeech, findVoicevox, voiceNotice, voicevoxSpeech, type Speak } from "./speech";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
@@ -20,7 +20,8 @@ const toJapanese = isNative()
   ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
   : undefined;
 
-// VOICEVOX speaks when it runs on this computer; otherwise the system voice does.
+// On Android the phone's text-to-speech speaks. In the browser VOICEVOX does when it runs
+// on this computer; otherwise the system voice does.
 const VOICEVOX = "http://localhost:50021";
 const systemVoice = deviceSpeech();
 const voicevox = isNative() ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
@@ -35,7 +36,7 @@ voicevox.then((voice) => {
   document.body.append(credit);
 });
 const speak: Speak | undefined = isNative()
-  ? undefined
+  ? nativeSpeech(JapaneseVoice, voiceNotice(() => JapaneseVoice.install()))
   : (text) => void voicevox.then(() => (speakWithVoicevox ?? systemVoice)?.(text));
 
 // Loads the model while the page opens, so the first sentence does not wait for it.

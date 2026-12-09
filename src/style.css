@@ -313,4 +313,20 @@ svg.strokes { display: block; width: 100%; height: 100%; }
 .parts .okurigana { opacity: 0.55; }
 .parts .strokes { color: var(--muted); font-size: 0.75rem; }
 @media (max-width: 28rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Asks for a Japanese voice when the phone has none. */
+.notice {
+  position: fixed;
+  inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  max-width: 44rem;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.notice p { flex: 1 1 100%; margin: 0; }
 .credit { margin-top: 2rem; color: var(--muted); font-size: 0.75rem; text-align: center; }
