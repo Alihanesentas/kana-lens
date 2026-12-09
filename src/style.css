@@ -1,28 +1,15 @@
-/* Ink and paper, with the vermilion of a name seal. */
+/* Ink on a dark page, with the vermilion of a name seal. Dark only, whatever the device is set to. */
 :root {
-  color-scheme: light dark;
-  --paper: #f6f3ec;
-  --raised: #fffdf8;
-  --ink: #22201c;
-  --muted: #736d63;
-  --line: #ddd6c8;
-  --seal: #b23a2a;
-  --kanji: #22201c;
-  --hiragana: #2f6b57;
-  --katakana: #35568c;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #14161a;
-    --raised: #1b1e23;
-    --ink: #e4e0d7;
-    --muted: #928e86;
-    --line: #2c3036;
-    --seal: #d9604c;
-    --kanji: #e4e0d7;
-    --hiragana: #8fc3ae;
-    --katakana: #93b0de;
-  }
+  color-scheme: dark;
+  --paper: #14161a;
+  --raised: #1b1e23;
+  --ink: #e4e0d7;
+  --muted: #928e86;
+  --line: #2c3036;
+  --seal: #d9604c;
+  --kanji: #e4e0d7;
+  --hiragana: #8fc3ae;
+  --katakana: #93b0de;
 }
 
 body {

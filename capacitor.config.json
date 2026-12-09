@@ -1,5 +1,6 @@
 {
   "appId": "io.github.alihanesentas.kanalens",
   "appName": "Kana Lens",
-  "webDir": "dist"
+  "webDir": "dist",
+  "backgroundColor": "#14161a"
 }
