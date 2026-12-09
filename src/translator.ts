@@ -1,3 +1,5 @@
+import { hasJapanese } from "./script";
+
 export type Translate = (text: string) => Promise<string>;
 
 export type WorkerLike = {
@@ -9,11 +11,9 @@ export type WorkerLike = {
 // The model is made for single sentences and may drop the rest of a longer text.
 const sentences = (text: string) => text.match(/[^。！？!?\n]+[。！？!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
 
-// Given numbers or English, the model makes things up.
-const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
-
-// `needed` picks the sentences worth sending; by default, those with Japanese in them.
-export function createTranslator(load: () => Promise<Translate>, needed = (sentence: string) => JAPANESE.test(sentence)): Translate {
+// `needed` picks the sentences worth sending; by default, those with Japanese in them,
+// as given numbers or English the model makes things up.
+export function createTranslator(load: () => Promise<Translate>, needed = hasJapanese): Translate {
   let model: Promise<Translate> | undefined;
   return async (text) => {
     model ??= load().catch((error) => {

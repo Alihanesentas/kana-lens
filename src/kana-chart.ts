@@ -1,4 +1,5 @@
 import { toRomaji } from "./romaji";
+import { toKatakana } from "./script";
 import type { Speak } from "./speech";
 
 // The gojūon table: one row per consonant, empty places kept so the vowels line up.
@@ -7,9 +8,6 @@ export const KANA_ROWS: string[][] = [
   "や ゆ よ", "らりるれろ", "わ   を", "ん    ",
   "がぎぐげご", "ざじずぜぞ", "だぢづでど", "ばびぶべぼ", "ぱぴぷぺぽ",
 ].map((row) => [...row].map((c) => (c === " " ? "" : c)));
-
-// Katakana sits 0x60 code points above hiragana.
-const toKatakana = (kana: string) => String.fromCharCode(kana.charCodeAt(0) + 0x60);
 
 export function kanaChart(speak?: Speak): HTMLElement {
   const node = document.createElement("section");

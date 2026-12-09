@@ -14,3 +14,11 @@ export function scriptOf(char: string): Script {
   if (KANJI.test(char)) return "kanji";
   return "other";
 }
+
+// Katakana sits 0x60 code points above hiragana.
+export const toHiragana = (text: string) => text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+export const toKatakana = (text: string) => text.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+
+// Kana or kanji anywhere in the text; marks such as ー and 。 alone do not count.
+const WRITTEN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+export const hasJapanese = (text: string) => WRITTEN.test(text);

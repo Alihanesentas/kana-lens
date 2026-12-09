@@ -6,6 +6,7 @@ import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
 import { savedWords, type Store } from "./saved";
 import { scanner, webSource, type Source } from "./scanner";
+import { hasJapanese } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
@@ -188,7 +189,7 @@ export async function startApp(
       const japanese = await into(text);
       if (mine !== asked) return;
       // ML Kit may hand an unknown word back as it is.
-      const isJapanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(japanese);
+      const isJapanese = hasJapanese(japanese);
       status.textContent = isJapanese ? "" : "No Japanese translation found.";
       if (isJapanese) read(japanese);
     } catch (error) {

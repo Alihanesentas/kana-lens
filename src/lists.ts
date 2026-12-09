@@ -1,6 +1,6 @@
 // What stays on the device: recent texts and saved words, with review and export.
 import { action, element, listenButton, withReadings } from "./dom";
-import { toHiragana } from "./furigana";
+import { toHiragana } from "./script";
 import type { SavedWord, SavedWords, Store } from "./saved";
 import type { Speak } from "./speech";
 

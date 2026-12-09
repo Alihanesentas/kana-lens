@@ -1,3 +1,5 @@
+import { toHiragana } from "./script";
+
 const table = new Map<string, string>();
 
 function add(kana: string, romaji: string) {
@@ -30,11 +32,6 @@ const foreign =
 for (const pair of foreign.split(" ")) {
   const [kana, romaji] = pair.split(":");
   table.set(kana!, romaji!);
-}
-
-// Katakana sits 0x60 code points above hiragana.
-function toHiragana(text: string): string {
-  return text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
 
 export function toRomaji(text: string): string {

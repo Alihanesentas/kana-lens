@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { scriptOf } from "../src/script";
+import { hasJapanese, scriptOf, toHiragana, toKatakana } from "../src/script";
 
 describe("scriptOf", () => {
   test.each([
@@ -55,5 +55,19 @@ describe("scriptOf at range edges", () => {
     ["\u{A000}", "other"],
   ])("%s → %s", (char, expected) => {
     expect(scriptOf(char)).toBe(expected);
+  });
+});
+
+describe("kana helpers", () => {
+  test("turns katakana into hiragana and back, leaving the rest alone", () => {
+    expect(toHiragana("カタカナとヵヶ、ー漢字")).toBe("かたかなとゕゖ、ー漢字");
+    expect(toKatakana("ひらがなとゕゖ、漢字")).toBe("ヒラガナトヵヶ、漢字");
+  });
+
+  test("tells whether a text has any kana or kanji", () => {
+    expect(hasJapanese("Station 駅")).toBe(true);
+    expect(hasJapanese("カ")).toBe(true);
+    expect(hasJapanese("ー・。１２３")).toBe(false);
+    expect(hasJapanese("cat")).toBe(false);
   });
 });
