@@ -20,13 +20,40 @@ export function audioPlayer(): Player {
   };
 }
 
+export type Synthesize = (text: string) => Promise<Blob>;
+
+// Plays the sound of the text last asked for. The sounds of recent texts are kept, so a word
+// heard again plays at once; `keep` bounds them, so a long session does not fill the memory.
+export function rememberedSpeech(synthesize: Synthesize, player: Player, failed: (text: string, error: unknown) => void, keep = 100): Speak {
+  const sounds = new Map<string, Promise<Blob>>();
+  let latest = 0;
+  return (text) => {
+    const request = ++latest;
+    player.stop();
+    let sound = sounds.get(text);
+    // Put back at the end, as the newest.
+    sounds.delete(text);
+    if (!sound) {
+      const made = (sound = synthesize(text));
+      // A failed sound is made again next time.
+      made.catch(() => sounds.get(text) === made && sounds.delete(text));
+    }
+    sounds.set(text, sound);
+    if (sounds.size > keep) sounds.delete(sounds.keys().next().value!);
+    sound.then(
+      (audio) => request === latest && player.play(audio),
+      (error) => {
+        console.error(error);
+        if (request === latest) failed(text, error);
+      },
+    );
+  };
+}
+
 type Voicevox = { url: string; speaker: number; player: Player; fetch?: typeof fetch; fallback?: Speak };
 
 // VOICEVOX runs on the computer and makes far more natural Japanese speech than the system voice.
 export function voicevoxSpeech({ url, speaker, player, fetch = globalThis.fetch, fallback }: Voicevox): Speak {
-  const sounds = new Map<string, Promise<Blob>>();
-  let latest = 0;
-
   async function synthesize(text: string): Promise<Blob> {
     const query = await fetch(`${url}/audio_query?text=${encodeURIComponent(text)}&speaker=${speaker}`, { method: "POST" });
     if (!query.ok) throw new Error(`VOICEVOX query failed: ${query.status}`);
@@ -40,24 +67,7 @@ export function voicevoxSpeech({ url, speaker, player, fetch = globalThis.fetch,
     return sound.blob();
   }
 
-  return (text) => {
-    const request = ++latest;
-    player.stop();
-    let sound = sounds.get(text);
-    if (!sound) {
-      sound = synthesize(text);
-      sounds.set(text, sound);
-      // A failed sound is asked for again next time.
-      sound.catch(() => sounds.delete(text));
-    }
-    sound.then(
-      (audio) => request === latest && player.play(audio),
-      (error) => {
-        console.error(error);
-        if (request === latest) fallback?.(text);
-      },
-    );
-  };
+  return rememberedSpeech(synthesize, player, (text) => fallback?.(text));
 }
 
 type Speaker = { name: string; styles: { name: string; id: number }[] };

@@ -75,3 +75,16 @@ describe("the bundled voice", () => {
     expect(loading).toHaveBeenLastCalledWith(false);
   });
 });
+
+describe("the sounds kept in memory", () => {
+  test("are only the most recent ones, so a long session does not fill the memory", async () => {
+    const synthesize = vi.fn(async (text: string) => new Blob([text]));
+    const speak = bundledVoice({ load: async () => synthesize, player: player(), keep: 2 });
+    for (const text of ["一", "二", "一", "三", "一", "二"]) {
+      speak(text);
+      await settle();
+    }
+    // 一 stays as it is heard again; 二 has to be made again after 三 pushed it out.
+    expect(synthesize.mock.calls.map(([text]) => text)).toEqual(["一", "二", "三", "二"]);
+  });
+});

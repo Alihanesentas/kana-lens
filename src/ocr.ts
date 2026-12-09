@@ -1,3 +1,5 @@
+import { loadOnce } from "./load-once";
+
 // Where a text was found in the photo, in its pixels.
 export type Box = { left: number; top: number; right: number; bottom: number };
 // One block of text, such as a sign or a paragraph, with its lines on separate lines.
@@ -19,14 +21,8 @@ export function confidentBlocks(blocks: Block[] | null): Found[] {
 }
 
 export function createReader(load: () => Promise<ReadPhoto>): ReadPhoto {
-  let reader: Promise<ReadPhoto> | undefined;
-  return async (photo) => {
-    reader ??= load().catch((error) => {
-      reader = undefined;
-      throw error;
-    });
-    return (await reader)(photo);
-  };
+  const reader = loadOnce(load);
+  return async (photo) => (await reader())(photo);
 }
 
 // Tesseract runs in its own worker. It is downloaded when the first photo is chosen.

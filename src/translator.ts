@@ -1,3 +1,4 @@
+import { loadOnce } from "./load-once";
 import { hasJapanese } from "./script";
 
 export type Translate = (text: string) => Promise<string>;
@@ -14,13 +15,9 @@ const sentences = (text: string) => text.match(/[^。！？!?\n]+[。！？!?]*/
 // `needed` picks the sentences worth sending; by default, those with Japanese in them,
 // as given numbers or English the model makes things up.
 export function createTranslator(load: () => Promise<Translate>, needed = hasJapanese): Translate {
-  let model: Promise<Translate> | undefined;
+  const model = loadOnce(load);
   return async (text) => {
-    model ??= load().catch((error) => {
-      model = undefined;
-      throw error;
-    });
-    const translate = await model;
+    const translate = await model();
     const results: string[] = [];
     for (const sentence of sentences(text)) results.push(needed(sentence) ? await translate(sentence) : sentence);
     return results.join(" ");
