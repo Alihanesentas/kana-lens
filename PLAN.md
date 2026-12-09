@@ -33,4 +33,4 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] Dark theme only, and a Japanese logo
 - [x] Merge the `android` branch into `main`
 - [x] Spaced review: ask only the saved words that are due
-- [ ] Back up and restore saved words
+- [x] Back up and restore saved words, and save files on Android, where the WebView cannot download them

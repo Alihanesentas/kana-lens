@@ -28,9 +28,10 @@ export function savedWords(store: Store) {
   } catch {
     // A broken entry is replaced by the next word saved.
   }
-  const listeners: (() => void)[] = [];
+  // Told of every change, and of the word when one was just saved.
+  const listeners: ((added?: SavedWord) => void)[] = [];
 
-  function write(next: SavedWord[]) {
+  function write(next: SavedWord[], added?: SavedWord) {
     words = next;
     try {
       store.setItem(KEY, JSON.stringify(words));
@@ -38,14 +39,15 @@ export function savedWords(store: Store) {
       // Private browsing can refuse to store; the list still works until the page closes.
       console.error(error);
     }
-    listeners.forEach((listener) => listener());
+    listeners.forEach((listener) => listener(added));
   }
 
   return {
     list: () => words,
     has: (surface: string) => words.some((w) => w.surface === surface),
     toggle(word: SavedWord) {
-      write(words.some((w) => w.surface === word.surface) ? words.filter((w) => w.surface !== word.surface) : [word, ...words]);
+      if (words.some((w) => w.surface === word.surface)) write(words.filter((w) => w.surface !== word.surface));
+      else write([word, ...words], word);
     },
     remove: (surface: string) => write(words.filter((w) => w.surface !== surface)),
     // The words to ask now.
@@ -65,8 +67,35 @@ export function savedWords(store: Store) {
         }),
       );
     },
-    onChange: (listener: () => void) => void listeners.push(listener),
+    // Words from a backup are added after the others; a word already here keeps its own progress.
+    // Gives how many were added.
+    restore(list: unknown[]): number {
+      const known = new Set(words.map((w) => w.surface));
+      const missing: SavedWord[] = [];
+      for (const word of list.filter(isSavedWord)) {
+        if (known.has(word.surface)) continue;
+        known.add(word.surface);
+        missing.push(word);
+      }
+      if (missing.length > 0) write([...words, ...missing]);
+      return missing.length;
+    },
+    onChange: (listener: (added?: SavedWord) => void) => void listeners.push(listener),
   };
 }
 
 export type SavedWords = ReturnType<typeof savedWords>;
+
+// The saved words as a file, to keep elsewhere or to take to another device.
+export const backup = (words: SavedWord[]) => JSON.stringify({ kanaLens: 1, saved: words });
+
+// The words of a backup file, or undefined when the file is not one.
+export function readBackup(text: string): unknown[] | undefined {
+  try {
+    const file: unknown = JSON.parse(text);
+    const saved = typeof file === "object" && file !== null && "kanaLens" in file && "saved" in file ? file.saved : undefined;
+    return Array.isArray(saved) ? saved : undefined;
+  } catch {
+    return undefined;
+  }
+}

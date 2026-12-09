@@ -1,7 +1,8 @@
-// What stays on the device: recent texts and saved words, with review and export.
+// What stays on the device: recent texts and saved words, with review, export and backup.
 import { action, element, listenButton, withReadings } from "./dom";
+import type { SaveFile } from "./files";
+import { backup, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
 import { toHiragana } from "./script";
-import type { SavedWord, SavedWords, Store } from "./saved";
 import type { Speak } from "./speech";
 
 const RECENT = "recent";
@@ -48,38 +49,59 @@ export function recentTexts(store: Store, open: (text: string) => void) {
 }
 
 // A tab-separated file with the header lines Anki reads, one note per word.
-function exportWords(words: SavedWord[]) {
+function ankiFile(words: SavedWord[]): string {
   const clean = (text: string) => text.replace(/[\t\n]+/g, " ");
   const rows = words.map((w) => [w.surface, toHiragana(w.reading), w.romaji, w.meaning].map(clean).join("\t"));
   const header = ["#separator:tab", "#html:false", "#columns:Word\tReading\tRomaji\tMeaning"];
-  const file = new Blob([[...header, ...rows].join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = "kana-lens-words.txt";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href));
+  return [...header, ...rows].join("\n") + "\n";
 }
 
-// Says that a word was saved and where it went, for a few seconds.
+// A short message at the bottom of the screen for a few seconds, such as where a saved word went.
 let toastShown: HTMLElement | undefined;
-function toast(text: string, show: () => void) {
+function toast(text: string, show?: () => void) {
   toastShown?.remove();
   const node = element("div", "", "toast");
   node.setAttribute("role", "status");
-  node.append(element("p", text), action("Show", () => {
-    node.remove();
-    show();
-  }, "toggle"));
+  node.append(element("p", text));
+  if (show) {
+    node.append(action("Show", () => {
+      node.remove();
+      show();
+    }, "toggle"));
+  }
   document.body.append(node);
   toastShown = node;
   setTimeout(() => node.remove(), 4000);
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 // Saved words, under the text box, each with its reading and meaning.
-export function savedPanel(saved: SavedWords, open: (text: string) => void, speak?: Speak) {
+export function savedPanel(saved: SavedWords, open: (text: string) => void, saveFile: SaveFile, speak?: Speak) {
   const node = document.createElement("details");
   node.className = "saved";
   const summary = element("summary");
+
+  const keep = (name: string, text: string, type: string) =>
+    saveFile(name, text, type).catch((error) => {
+      console.error(error);
+      toast("The file could not be saved.");
+    });
+  // A backup is read from a file picked by the reader; a new phone starts with nothing saved.
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = ".json,application/json";
+  picker.hidden = true;
+  picker.addEventListener("change", async () => {
+    const file = picker.files?.[0];
+    picker.value = "";
+    if (!file) return;
+    const words = readBackup(await file.text());
+    if (!words) return toast("That file is not a Kana Lens backup.");
+    const added = saved.restore(words);
+    toast(added > 0 ? `${plural(added, "word")} restored.` : "Every word in the backup is already here.");
+  });
+  const restoreButton = () => action("Restore", () => picker.click(), "toggle");
   // While reviewing: the words still to answer, whether the answer is showing,
   // and whether the review began with no word due.
   let review: { queue: SavedWord[]; revealed: boolean; nothingDue?: boolean } | undefined;
@@ -100,10 +122,19 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
     const buttons = element("div", "", "tools");
     buttons.append(
       element("span", due > 0 ? `${due} due` : "None due", "due"),
-      action("Export", () => exportWords(saved.list()), "toggle"),
+      action("Export", () => void keep("kana-lens-words.txt", ankiFile(saved.list()), "text/plain"), "toggle"),
+      action("Back up", () => void keep("kana-lens-backup.json", backup(saved.list()), "application/json"), "toggle"),
+      restoreButton(),
       action("Review", () => startReview(false), "toggle"),
     );
+    buttons.querySelector("button")!.title = "A file for Anki";
     return [buttons, list];
+  }
+
+  function emptyView(): HTMLElement[] {
+    const buttons = element("div", "", "tools");
+    buttons.append(restoreButton());
+    return [element("p", "Words saved from a card are listed here.", "empty"), buttons];
   }
 
   // Tomorrow, or in so many days.
@@ -176,28 +207,22 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
 
   function render() {
     const words = saved.list();
-    node.hidden = words.length === 0;
     summary.textContent = `Saved words (${words.length})`;
-    node.replaceChildren();
-    if (words.length === 0 && !review) return;
-    node.append(summary);
+    node.replaceChildren(summary, picker);
     if (review) {
       node.append(reviewView(review));
       // The next answer is one key press away.
       node.querySelector<HTMLButtonElement>(".review button.primary, .review button.close")?.focus({ preventScroll: true });
-    } else if (words.length > 0) node.append(...listView(words));
+    } else node.append(...(words.length > 0 ? listView(words) : emptyView()));
   }
 
-  let count = saved.list().length;
-  saved.onChange(() => {
-    const words = saved.list();
-    if (words.length > count && words[0]) {
-      toast(`${words[0].surface} saved to Saved words`, () => {
+  saved.onChange((added) => {
+    if (added) {
+      toast(`${added.surface} saved to Saved words`, () => {
         node.open = true;
         node.scrollIntoView?.({ behavior: "smooth", block: "start" });
       });
     }
-    count = words.length;
     render();
   });
   render();

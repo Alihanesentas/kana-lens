@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
-import { Language, nativeTranslator } from "../src/native";
+import { androidFiles, Language, nativeTranslator } from "../src/native";
 
 describe("translating with ML Kit", () => {
   const plugin = () => ({
@@ -38,5 +38,19 @@ describe("translating with ML Kit", () => {
     const translate = nativeTranslator(translation);
     await expect(translate("猫")).rejects.toThrow("offline");
     expect(await translate("猫")).toBe("en:猫");
+  });
+});
+
+describe("saving a file on Android", () => {
+  test("hands the file to Android, which asks where to keep it", async () => {
+    const save = vi.fn(async (_: { name: string; text: string; type: string }) => {});
+    await androidFiles({ save })("words.txt", "猫", "text/plain");
+    expect(save).toHaveBeenCalledWith({ name: "words.txt", text: "猫", type: "text/plain" });
+  });
+
+  test("takes no place being chosen as a change of mind, not a failure", async () => {
+    const cancelled = Object.assign(new Error("No place was chosen"), { code: "CANCELLED" });
+    await expect(androidFiles({ save: async () => Promise.reject(cancelled) })("a.txt", "", "text/plain")).resolves.toBeUndefined();
+    await expect(androidFiles({ save: async () => Promise.reject(new Error("disk full")) })("a.txt", "", "text/plain")).rejects.toThrow("disk full");
   });
 });

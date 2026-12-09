@@ -780,7 +780,7 @@ describe("reviewing saved words", () => {
     const app = await start();
     expect([...app.root.querySelectorAll(".saved button")].some((b) => b.textContent === "Review")).toBe(true);
     const none = await start([]);
-    expect(none.root.querySelector(".saved")!.textContent).toBe("");
+    expect([...none.root.querySelectorAll(".saved button")].some((b) => b.textContent === "Review")).toBe(false);
   });
 
   test("shows a word and keeps its answer until asked", async () => {
@@ -1404,5 +1404,72 @@ describe("translating into Japanese", () => {
     await pause();
     await pause();
     expect(JSON.parse(data.get("recent")!)).toEqual(["猫 好き"]);
+  });
+});
+
+describe("backing up saved words", () => {
+  const cat = { surface: "猫", reading: "ネコ", romaji: "neko", meaning: "cat", box: 2, due: 1_800_000_000_000 };
+  const dog = { surface: "犬", reading: "イヌ", romaji: "inu", meaning: "dog" };
+
+  const start = async (saved: unknown[]) => {
+    const data = new Map([["saved", JSON.stringify(saved)]]);
+    const store: Store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+    const files: { name: string; text: string; type: string }[] = [];
+    const root = document.createElement("div");
+    document.body.append(root);
+    await startApp(root, async () => engine, { store, saveFile: async (name, text, type) => void files.push({ name, text, type }) });
+    const press = (name: string) =>
+      [...root.querySelectorAll<HTMLButtonElement>(".saved button")].find((b) => b.textContent === name)!.click();
+    const kept = () => JSON.parse(data.get("saved")!);
+    // Hands the page a file as if it had been picked.
+    const pick = async (text: string) => {
+      const input = root.querySelector<HTMLInputElement>(".saved input[type=file]")!;
+      Object.defineProperty(input, "files", { value: [new File([text], "backup.json")], configurable: true });
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() => expect(document.querySelector(".toast")).not.toBeNull());
+      return document.querySelector(".toast")!.textContent;
+    };
+    return { root, press, files, kept, pick };
+  };
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  test("writes the words and how well each is known to a file", async () => {
+    const app = await start([cat, dog]);
+    app.press("Back up");
+    expect(app.files[0]!.name).toBe("kana-lens-backup.json");
+    expect(app.files[0]!.type).toBe("application/json");
+    expect(JSON.parse(app.files[0]!.text)).toEqual({ kanaLens: 1, saved: [cat, dog] });
+  });
+
+  test("exports the Anki file the same way", async () => {
+    const app = await start([dog]);
+    app.press("Export");
+    expect(app.files[0]!.name).toBe("kana-lens-words.txt");
+    expect(app.files[0]!.text).toContain("犬\tいぬ\tinu\tdog");
+  });
+
+  test("can be restored on a new device, where nothing is saved yet", async () => {
+    const app = await start([]);
+    expect(app.root.querySelector<HTMLElement>(".saved")!.hidden).toBe(false);
+    expect(app.root.querySelector(".saved")!.textContent).toContain("Saved words (0)");
+    expect(await app.pick(JSON.stringify({ kanaLens: 1, saved: [cat, dog] }))).toContain("2 words restored");
+    expect(app.kept()).toEqual([cat, dog]);
+    expect(app.root.querySelectorAll(".saved li")).toHaveLength(2);
+  });
+
+  test("adds only the words that are missing and leaves the others as they are", async () => {
+    const known = { ...dog, box: 5, due: 1_900_000_000_000 };
+    const app = await start([known]);
+    expect(await app.pick(JSON.stringify({ kanaLens: 1, saved: [cat, dog] }))).toContain("1 word restored");
+    expect(app.kept()).toEqual([known, cat]);
+  });
+
+  test("turns down a file that is not a backup", async () => {
+    const app = await start([dog]);
+    expect(await app.pick("#separator:tab")).toContain("not a Kana Lens backup");
+    expect(app.kept()).toEqual([dog]);
   });
 });

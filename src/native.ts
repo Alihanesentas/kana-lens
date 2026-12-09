@@ -1,6 +1,7 @@
 // The Android app reads and translates with Google ML Kit, on the phone itself.
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Language, Translation } from "@capacitor-mlkit/translation";
+import type { SaveFile } from "./files";
 import type { LiveText as LiveTextPlugin } from "./scanner";
 import { createTranslator, type Translate } from "./translator";
 
@@ -20,7 +21,21 @@ export function nativeTranslator(translation: Translator, from = Language.Japane
   }, needed);
 }
 
+type FilePlugin = { save: (file: { name: string; text: string; type: string }) => Promise<void> };
+
+// SaveFilePlugin.java: Android asks where to keep the file. Backing out of that is not a failure.
+export function androidFiles(plugin: FilePlugin): SaveFile {
+  return async (name, text, type) => {
+    try {
+      await plugin.save({ name, text, type });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "CANCELLED") throw error;
+    }
+  };
+}
+
 export const LiveText = registerPlugin<LiveTextPlugin>("LiveText");
+export const saveWithAndroid = androidFiles(registerPlugin<FilePlugin>("SaveFile"));
 
 export const isNative = () => Capacitor.isNativePlatform();
 export const translateWithMlKit = (from?: Language, to?: Language) => nativeTranslator(Translation, from, to);

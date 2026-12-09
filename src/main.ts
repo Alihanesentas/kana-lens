@@ -3,7 +3,7 @@ import { createDictionary, type Entry } from "./dictionary";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, Language, LiveText, translateWithMlKit } from "./native";
+import { isNative, Language, LiveText, saveWithAndroid, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
@@ -81,4 +81,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
   return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
-}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage });
+}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });

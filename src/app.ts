@@ -1,6 +1,7 @@
 import { deviceCamera, type OpenCamera } from "./camera";
 import { card, expandable, type Engine } from "./cards";
 import { action, element } from "./dom";
+import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
@@ -37,12 +38,14 @@ export type Options = {
   live?: Source;
   speak?: Speak;
   store?: Store;
+  // Where exported and backed-up files go; the browser downloads them.
+  saveFile?: SaveFile;
 };
 
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store }: Options = {},
+  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -87,7 +90,7 @@ export async function startApp(
   const scan = source && scanner(source, fill, go);
   const recent = store && recentTexts(store, fill);
   const saved = store && savedWords(store);
-  const savedList = saved && savedPanel(saved, fill, speak);
+  const savedList = saved && savedPanel(saved, fill, saveFile, speak);
   // The chart is built the first time it is opened.
   const chart = document.createElement("details");
   chart.className = "kana";
