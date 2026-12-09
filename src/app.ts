@@ -5,7 +5,7 @@ import { kanaChart } from "./kana-chart";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
 import { savedWords, type Store } from "./saved";
-import { scanner } from "./scanner";
+import { scanner, webSource, type Source } from "./scanner";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
@@ -32,6 +32,8 @@ export type Options = {
   toEnglish?: Translate;
   readPhoto?: ReadPhoto;
   openCamera?: OpenCamera;
+  // The phone's own live camera; without it the browser camera and `readPhoto` are used.
+  live?: Source;
   speak?: Speak;
   store?: Store;
 };
@@ -39,7 +41,7 @@ export type Options = {
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, speak, store }: Options = {},
+  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -80,7 +82,8 @@ export async function startApp(
   };
   // A box tapped in the viewfinder takes the page to the cards of its text.
   const go = (i: number) => results.children[i]?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const scan = readPhoto && scanner(openCamera, readPhoto, fill, go);
+  const source = live ?? (readPhoto && webSource(openCamera, readPhoto));
+  const scan = source && scanner(source, fill, go);
   const recent = store && recentTexts(store, fill);
   const saved = store && savedWords(store);
   const savedList = saved && savedPanel(saved, fill, speak);

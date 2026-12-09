@@ -24,11 +24,9 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "@capacitor-mlkit/text-recognition": "^8.2.2",
     "@capacitor-mlkit/translation": "^8.2.2",
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
-    "@capacitor/filesystem": "^8.1.6",
     "@huggingface/transformers": "^4.3.2",
     "kuromoji": "^0.1.2",
     "tesseract.js": "^7.0.0"

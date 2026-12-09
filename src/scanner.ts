@@ -1,9 +1,9 @@
 import type { Camera, OpenCamera } from "./camera";
 import { action, element, svgElement } from "./dom";
-import type { Found, ReadPhoto } from "./ocr";
+import type { Box, Found, ReadPhoto } from "./ocr";
 import { cleanOcrText, japaneseOnly } from "./ocr-text";
 
-// Time between two readings, so the phone is not kept busy.
+// Time between two readings in the browser, so the computer is not kept busy.
 const REST = 300;
 const AFTER_FAILURE = 1000;
 
@@ -17,96 +17,226 @@ export function japaneseTexts(found: Found[]): Found[] {
   });
 }
 
-// A live viewfinder: each Japanese text in front of the camera gets a numbered box,
-// and the texts go into the text box, one per line, in the same order.
-export function scanner(openCamera: OpenCamera, readPhoto: ReadPhoto, fill: (text: string) => void, show: (i: number) => void) {
+type Heard = {
+  read: (found: Found[]) => void;
+  failed: (error: unknown) => void;
+  tapped: (i: number) => void;
+};
+
+// Where the pictures come from and where their boxes are drawn.
+export type Source = {
+  // Fills `screen` with the camera picture and hands over each reading until closed or paused.
+  open: (screen: HTMLElement, heard: Heard) => Promise<void>;
+  // Draws a numbered box around each of these texts.
+  mark: (texts: Found[]) => void;
+  pause: () => void;
+  resume: () => void;
+  close: () => void;
+  // The picture stays at the top of the screen while the page scrolls below it.
+  fixed?: boolean;
+};
+
+// The browser's camera in a video, read by `readPhoto` one picture at a time; the boxes are an SVG over it.
+export function webSource(openCamera: OpenCamera, readPhoto: ReadPhoto): Source {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   const boxes = svgElement("svg", { class: "boxes", "aria-hidden": "true" });
-  const message = element("p", "", "photo-status");
-  message.setAttribute("role", "status");
+  const frame = element("div", "", "frame");
+  frame.append(video, boxes);
   let camera: Camera | undefined;
+  let heard: Heard | undefined;
   // Raised by every open, pause and close, so a slow camera or an old reading is dropped.
   let session = 0;
-  // The texts now on the page, and those of the last reading.
-  let shown = "";
-  let last = "";
-
-  // Boxes are drawn in the video's own pixels; the SVG is scaled the way the video is.
-  function draw(texts: Found[]) {
-    const width = video.videoWidth || 1;
-    const height = video.videoHeight || 1;
-    boxes.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    const size = Math.max(width, height) * 0.035;
-    boxes.replaceChildren(
-      ...texts.flatMap(({ box }, i) => {
-        if (!box) return [];
-        const group = svgElement("g", { class: "box" });
-        const at = (n: number) => String(Math.round(n));
-        // The number sits on the box's top edge, or just inside it at the top of the picture.
-        const tag = box.top >= size ? box.top - size : box.top;
-        group.append(
-          svgElement("rect", { x: at(box.left), y: at(box.top), width: at(box.right - box.left), height: at(box.bottom - box.top) }),
-          svgElement("rect", { class: "tag", x: at(box.left), y: at(tag), width: at(size), height: at(size) }),
-        );
-        const number = svgElement("text", { x: at(box.left + size / 2), y: at(tag + size * 0.72), "font-size": at(size * 0.7) });
-        number.textContent = String(i + 1);
-        group.append(number);
-        group.addEventListener("click", () => show(i));
-        return [group];
-      }),
-    );
-  }
 
   async function watch(mine: number) {
-    while (mine === session && camera) {
+    while (mine === session && camera && heard) {
       let rest = REST;
       try {
-        const texts = japaneseTexts(await readPhoto(await camera.shoot()));
+        const found = await readPhoto(await camera.shoot());
         if (mine !== session) return;
-        draw(texts);
-        const found = texts.map((t) => t.text).join("\n");
-        message.textContent = found ? "" : "Point the camera at Japanese text.";
-        // After the first texts, two readings must agree, so a shaking hand does not swap the cards all the time.
-        if (found && found !== shown && (!shown || found === last)) {
-          shown = found;
-          fill(found);
-        }
-        last = found;
+        heard.read(found);
       } catch (error) {
-        console.error(error);
         if (mine !== session) return;
-        message.textContent = "Could not read the picture. Trying again…";
+        heard.failed(error);
         rest = AFTER_FAILURE;
       }
       await wait(rest);
     }
   }
 
+  return {
+    async open(screen, listener) {
+      const mine = ++session;
+      heard = listener;
+      if (frame.parentElement !== screen) screen.append(frame);
+      const opened = await openCamera(video);
+      if (mine !== session) return opened.stop();
+      camera = opened;
+      void watch(mine);
+    },
+    // Boxes are drawn in the video's own pixels; the SVG is scaled the way the video is.
+    mark(texts) {
+      const width = video.videoWidth || 1;
+      const height = video.videoHeight || 1;
+      boxes.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      const size = Math.max(width, height) * 0.035;
+      boxes.replaceChildren(
+        ...texts.flatMap(({ box }, i) => {
+          if (!box) return [];
+          const group = svgElement("g", { class: "box" });
+          const at = (n: number) => String(Math.round(n));
+          // The number sits on the box's top edge, or just inside it at the top of the picture.
+          const tag = box.top >= size ? box.top - size : box.top;
+          group.append(
+            svgElement("rect", { x: at(box.left), y: at(box.top), width: at(box.right - box.left), height: at(box.bottom - box.top) }),
+            svgElement("rect", { class: "tag", x: at(box.left), y: at(tag), width: at(size), height: at(size) }),
+          );
+          const number = svgElement("text", { x: at(box.left + size / 2), y: at(tag + size * 0.72), "font-size": at(size * 0.7) });
+          number.textContent = String(i + 1);
+          group.append(number);
+          group.addEventListener("click", () => heard?.tapped(i));
+          return [group];
+        }),
+      );
+    },
+    pause() {
+      session++;
+      video.pause();
+    },
+    resume() {
+      const mine = ++session;
+      video.play().catch(console.error);
+      void watch(mine);
+    },
+    close() {
+      session++;
+      camera?.stop();
+      camera = undefined;
+      boxes.replaceChildren();
+    },
+  };
+}
+
+type Listener = { remove: () => Promise<void> };
+type Place = { left: number; top: number; width: number; height: number; viewport: number };
+type Block = { text: string; left: number; top: number; right: number; bottom: number };
+
+// LiveTextPlugin.java: the phone's own camera, read by ML Kit as it runs.
+export type LiveText = {
+  start: (place: Place) => Promise<void>;
+  place: (place: Place) => Promise<void>;
+  mark: (options: { boxes: Box[] }) => Promise<void>;
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
+  stop: () => Promise<void>;
+  addListener(event: "texts", listener: (reading: { blocks: Block[] }) => void): Promise<Listener>;
+  addListener(event: "tap", listener: (tap: { index: number }) => void): Promise<Listener>;
+};
+
+// The phone shows the camera itself, over the place the page keeps for it.
+export function nativeSource(live: LiveText): Source {
+  let listeners: Promise<Listener>[] = [];
+  let screen: HTMLElement | undefined;
+  const where = (): Place => {
+    const { left, top, width, height } = screen!.getBoundingClientRect();
+    return { left, top, width, height, viewport: window.innerWidth };
+  };
+  const replace = () => void live.place(where()).catch(console.error);
+  const unlisten = () => {
+    listeners.forEach((listener) => void listener.then((l) => l.remove()));
+    listeners = [];
+    window.removeEventListener("resize", replace);
+  };
+
+  return {
+    fixed: true,
+    async open(place, heard) {
+      screen = place;
+      unlisten();
+      listeners = [
+        live.addListener("texts", ({ blocks }) => heard.read(blocks.map(({ text, ...box }) => ({ text, box })))),
+        live.addListener("tap", ({ index }) => heard.tapped(index)),
+      ];
+      window.addEventListener("resize", replace);
+      try {
+        await live.start(where());
+      } catch (error) {
+        unlisten();
+        throw error;
+      }
+    },
+    mark: (texts) => void live.mark({ boxes: texts.flatMap((t) => (t.box ? [t.box] : [])) }).catch(console.error),
+    pause: () => void live.pause().catch(console.error),
+    resume: () => void live.resume().catch(console.error),
+    close() {
+      unlisten();
+      void live.stop().catch(console.error);
+    },
+  };
+}
+
+// A live viewfinder: each Japanese text in front of the camera gets a numbered box,
+// and the texts go into the text box, one per line, in the same order.
+export function scanner(source: Source, fill: (text: string) => void, show: (i: number) => void) {
+  const screen = element("div", "", "screen");
+  const message = element("p", "", "photo-status");
+  message.setAttribute("role", "status");
+  // Raised by every open and close, so a camera that starts late is let go.
+  let session = 0;
+  let open = false;
+  // The texts now on the page, and those of the last reading.
+  let shown = "";
+  let last = "";
+
+  function read(found: Found[]) {
+    if (!open) return;
+    const texts = japaneseTexts(found);
+    source.mark(texts);
+    const joined = texts.map((t) => t.text).join("\n");
+    message.textContent = joined ? "" : "Point the camera at Japanese text.";
+    // After the first texts, two readings must agree, so a shaking hand does not swap the cards all the time.
+    if (joined && joined !== shown && (!shown || joined === last)) {
+      shown = joined;
+      fill(joined);
+    }
+    last = joined;
+  }
+
+  function failed(error: unknown) {
+    console.error(error);
+    if (open) message.textContent = "Could not read the picture. Trying again…";
+  }
+
+  // A fixed viewfinder covers the top of the page, so the page starts below it.
+  function makeRoom(on: boolean) {
+    viewfinder.classList.toggle("fixed", on);
+    document.body.style.paddingTop = on ? `${viewfinder.offsetHeight}px` : "";
+  }
+
   function close() {
     session++;
-    camera?.stop();
-    camera = undefined;
-    boxes.replaceChildren();
+    open = false;
+    source.close();
+    if (source.fixed) makeRoom(false);
     viewfinder.hidden = true;
     start.hidden = false;
   }
 
-  async function open() {
+  async function begin() {
     const mine = ++session;
+    open = true;
     start.hidden = true;
     viewfinder.hidden = false;
+    if (source.fixed) makeRoom(true);
     pause.textContent = "Pause";
     pause.disabled = true;
     message.textContent = "";
     shown = last = "";
     try {
-      const opened = await openCamera(video);
-      if (mine !== session) return opened.stop();
-      camera = opened;
+      await source.open(screen, { read, failed, tapped: show });
+      if (mine !== session) return;
       pause.disabled = false;
-      void watch(mine);
     } catch (error) {
       console.error(error);
       if (mine !== session) return;
@@ -117,27 +247,22 @@ export function scanner(openCamera: OpenCamera, readPhoto: ReadPhoto, fill: (tex
 
   // A paused viewfinder keeps its picture and boxes, to look at them in peace.
   function togglePause() {
-    if (!camera) return;
-    const mine = ++session;
     if (pause.textContent === "Pause") {
       pause.textContent = "Resume";
-      video.pause();
+      source.pause();
     } else {
       pause.textContent = "Pause";
-      video.play().catch(console.error);
-      void watch(mine);
+      source.resume();
     }
   }
 
-  const start = action("Scan with camera", () => void open(), "primary");
+  const start = action("Scan with camera", () => void begin(), "primary");
   start.disabled = true;
   const pause = action("Pause", togglePause, "primary");
   const controls = element("div", "", "controls");
   controls.append(pause, action("Close", close));
-  const frame = element("div", "", "frame");
-  frame.append(video, boxes);
   const viewfinder = element("div", "", "viewfinder");
   viewfinder.hidden = true;
-  viewfinder.append(frame, controls);
+  viewfinder.append(screen, controls);
   return { nodes: [start, viewfinder, message], enable: () => (start.disabled = false) };
 }

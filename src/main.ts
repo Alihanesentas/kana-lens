@@ -3,9 +3,10 @@ import { createDictionary, type Entry } from "./dictionary";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, JapaneseVoice, Language, nativeSpeech, readWithMlKit, translateWithMlKit } from "./native";
+import { isNative, JapaneseVoice, Language, LiveText, nativeSpeech, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
+import { nativeSource } from "./scanner";
 import { audioPlayer, deviceSpeech, findVoicevox, voiceNotice, voicevoxSpeech, type Speak } from "./speech";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
@@ -15,7 +16,9 @@ import "./style.css";
 const translate = isNative()
   ? translateWithMlKit()
   : workerTranslator(() => new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module" }));
-const readPhoto = isNative() ? readWithMlKit() : readWithTesseract;
+// On Android the phone shows and reads the camera itself; the browser reads its pictures with Tesseract.
+const live = isNative() ? nativeSource(LiveText) : undefined;
+const readPhoto = isNative() ? undefined : readWithTesseract;
 // Only ML Kit can turn English and Turkish into Japanese; the browser has no model small enough.
 const toJapanese = isNative()
   ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
@@ -61,4 +64,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
   return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
-}, { translate, toJapanese, toEnglish, readPhoto, speak, store: localStorage });
+}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage });

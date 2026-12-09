@@ -1,37 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
-import { Language, nativeReader, nativeSpeech, nativeTranslator } from "../src/native";
-
-const photo = new Blob(["abc"], { type: "image/jpeg" });
-
-const cat = { text: "猫", boundingBox: { left: 1, top: 2, right: 30, bottom: 40 } };
-
-function reading(processImage = vi.fn(async (_: { path: string; script: string }) => ({ text: "猫", blocks: [cat] }))) {
-  const files = {
-    writeFile: vi.fn(async (_: { path: string; data: string }) => ({ uri: "file:///cache/photo" })),
-    deleteFile: vi.fn(async () => {}),
-  };
-  return { files, processImage, read: nativeReader(files, { processImage }) };
-}
-
-describe("reading a photo with ML Kit", () => {
-  test("hands the photo over as a file and reads it as Japanese", async () => {
-    const { files, processImage, read } = reading();
-    expect(await read(photo)).toEqual([{ text: "猫", box: { left: 1, top: 2, right: 30, bottom: 40 } }]);
-    expect(files.writeFile.mock.calls[0][0].data).toBe(btoa("abc"));
-    expect(processImage).toHaveBeenCalledWith({ path: "file:///cache/photo", script: "JAPANESE" });
-  });
-
-  test("removes the file, also when reading fails", async () => {
-    const { files, read } = reading(
-      vi.fn(async () => {
-        throw new Error("bad image");
-      }),
-    );
-    await expect(read(photo)).rejects.toThrow("bad image");
-    expect(files.deleteFile).toHaveBeenCalledOnce();
-  });
-});
+import { Language, nativeSpeech, nativeTranslator } from "../src/native";
 
 describe("translating with ML Kit", () => {
   const plugin = () => ({
