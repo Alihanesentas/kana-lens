@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { startApp, type Engine, type Store } from "../src/app";
 import type { OpenCamera } from "../src/camera";
+import type { Found, ReadPhoto } from "../src/ocr";
 
 const word = (surface: string, pos = "名詞") => ({
   surface,
@@ -21,7 +22,7 @@ const engine: Engine = {
 async function open(
   load = async () => engine,
   translate?: (text: string) => Promise<string>,
-  readPhoto?: (photo: Blob) => Promise<string>,
+  readPhoto?: ReadPhoto,
   camera?: OpenCamera,
   speak?: (text: string) => void,
   store?: Store,
@@ -944,134 +945,184 @@ describe("the translation", () => {
 });
 
 describe("scanning with the camera", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  type Reading = Found[] | Promise<Found[]>;
   const button = (root: HTMLElement, name: string) =>
-    [...root.querySelectorAll("button")].find((b) => b.textContent === name)!;
+    [...root.querySelectorAll("button")].find((b) => b.textContent === name);
   const message = (root: HTMLElement) => root.querySelector(".photo-status")!.textContent;
   const text = (root: HTMLElement) => root.querySelector("textarea")!.value;
   const live = (root: HTMLElement) => !root.querySelector<HTMLElement>(".viewfinder")!.hidden;
-  const settle = () => new Promise((resolve) => setTimeout(resolve));
+  const numbers = (root: HTMLElement) => [...root.querySelectorAll(".boxes .box text")].map((t) => t.textContent);
+  const box = (left: number) => ({ left, top: 10, right: left + 100, bottom: 40 });
+  const next = () => vi.advanceTimersByTimeAsync(400);
 
   const camera = () => {
     const stop = vi.fn();
     const open: OpenCamera = async () => ({ shoot: async () => new Blob(), stop });
     return { open, stop };
   };
-  const withReader = (readPhoto: (photo: Blob) => Promise<string>, open_ = camera().open) =>
-    open(undefined, undefined, readPhoto, open_);
-  const scan = async (root: HTMLElement) => {
-    button(root, "Scan with camera").click();
-    await settle();
-    button(root, "Capture").click();
-    await settle();
-  };
+  // Each reading of the camera gives the next answer; the last one is repeated.
+  async function scanning(answers: Reading[], device = camera()) {
+    let i = 0;
+    const readPhoto = vi.fn(() => {
+      const answer = answers[Math.min(i++, answers.length - 1)]!;
+      return answer instanceof Promise ? answer : Promise.resolve(answer);
+    });
+    const app = await open(undefined, undefined, readPhoto, device.open);
+    const start = async () => {
+      button(app.root, "Scan with camera")!.click();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    return { ...app, readPhoto, device, start };
+  }
 
   test("is offered once the dictionary is ready", async () => {
     const root = document.createElement("div");
-    void startApp(root, () => new Promise(() => {}), { readPhoto: async () => "", openCamera: camera().open });
-    expect(button(root, "Scan with camera").disabled).toBe(true);
-    const app = await withReader(async () => "");
-    expect(button(app.root, "Scan with camera").disabled).toBe(false);
-    expect(app.root.querySelector("input[type=file]")).toBeNull();
+    void startApp(root, () => new Promise(() => {}), { readPhoto: async () => [], openCamera: camera().open });
+    expect(button(root, "Scan with camera")!.disabled).toBe(true);
+    const app = await scanning([[]]);
+    expect(button(app.root, "Scan with camera")!.disabled).toBe(false);
   });
 
   test("comes before the text box", async () => {
-    const app = await withReader(async () => "");
-    const first = app.root.querySelector("button, textarea")!;
-    expect(first.textContent).toBe("Scan with camera");
+    const app = await scanning([[]]);
+    expect(app.root.querySelector("button, textarea")!.textContent).toBe("Scan with camera");
   });
 
-  test("puts the cleaned text in the box and turns the camera off", async () => {
-    const device = camera();
-    const app = await withReader(async () => "猫 \n| \n", device.open);
-    await scan(app.root);
+  test("reads what is in view at once, without a capture button", async () => {
+    const app = await scanning([[{ text: "猫 \n| \n", box: box(0) }]]);
+    await app.start();
+    expect(button(app.root, "Capture")).toBeUndefined();
     expect(text(app.root)).toBe("猫");
     expect(app.cards()).toHaveLength(1);
-    expect(message(app.root)).toBe("");
-    expect(device.stop).toHaveBeenCalled();
-    expect(live(app.root)).toBe(false);
+    expect(live(app.root)).toBe(true);
   });
 
-  test("leaves out what is not Japanese", async () => {
-    const app = await withReader(async () => "Notice 猫\nTEL 098 988");
-    await scan(app.root);
+  test("puts each text found on its own line and numbers its box", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }, { text: "Exit", box: box(200) }, { text: "お 知ら せ\n平日", box: box(400) }]]);
+    await app.start();
+    expect(text(app.root)).toBe("猫\nお知らせ平日");
+    expect(app.root.querySelectorAll(".passage")).toHaveLength(2);
+    expect(numbers(app.root)).toEqual(["1", "2"]);
+    const rects = [...app.root.querySelectorAll(".boxes .box > rect:first-child")];
+    expect(rects.map((r) => [r.getAttribute("x"), r.getAttribute("width")])).toEqual([["0", "100"], ["400", "100"]]);
+  });
+
+  test("takes a tapped box to its cards", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }, { text: "犬", box: box(200) }]]);
+    await app.start();
+    const scrolled: Element[] = [];
+    const passages = [...app.root.querySelectorAll<HTMLElement>(".passage")];
+    passages.forEach((p) => (p.scrollIntoView = function (this: Element) { scrolled.push(this); }));
+    app.root.querySelectorAll(".boxes .box")[1]!.dispatchEvent(new Event("click"));
+    expect(scrolled).toEqual([passages[1]]);
+  });
+
+  test("keeps reading, and changes the cards once two readings agree", async () => {
+    const cat = [{ text: "猫", box: box(0) }];
+    const dog = [{ text: "犬", box: box(0) }];
+    const bird = [{ text: "鳥", box: box(0) }];
+    const app = await scanning([cat, dog, bird, bird]);
+    await app.start();
+    expect(text(app.root)).toBe("猫");
+    await next();
+    expect(numbers(app.root)).toEqual(["1"]);
+    expect(text(app.root)).toBe("猫");
+    await next();
+    expect(text(app.root)).toBe("猫");
+    await next();
+    expect(text(app.root)).toBe("鳥");
+  });
+
+  test("keeps the last texts when the camera looks away", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }], []]);
+    await app.start();
+    await next();
+    await next();
+    expect(text(app.root)).toBe("猫");
+    expect(numbers(app.root)).toEqual([]);
+    expect(message(app.root)).toContain("Point the camera at Japanese text");
+  });
+
+  test("keeps the typed text until Japanese is found", async () => {
+    const app = await scanning([[{ text: "Exit", box: box(0) }]]);
+    app.type("犬");
+    await app.start();
+    await next();
+    expect(text(app.root)).toBe("犬");
+  });
+
+  test("can be paused and resumed", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }]]);
+    await app.start();
+    button(app.root, "Pause")!.click();
+    const calls = app.readPhoto.mock.calls.length;
+    await next();
+    await next();
+    expect(app.readPhoto.mock.calls.length).toBe(calls);
+    expect(numbers(app.root)).toEqual(["1"]);
+    button(app.root, "Resume")!.click();
+    await next();
+    expect(app.readPhoto.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  test("stops reading and turns the camera off when closed", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }]]);
+    await app.start();
+    button(app.root, "Close")!.click();
+    const calls = app.readPhoto.mock.calls.length;
+    await next();
+    expect(app.readPhoto.mock.calls.length).toBe(calls);
+    expect(app.device.stop).toHaveBeenCalled();
+    expect(live(app.root)).toBe(false);
     expect(text(app.root)).toBe("猫");
   });
 
-  test("can be closed without taking a picture", async () => {
-    const device = camera();
-    const app = await withReader(async () => "猫", device.open);
-    button(app.root, "Scan with camera").click();
-    await settle();
-    expect(live(app.root)).toBe(true);
-    button(app.root, "Close").click();
-    expect(device.stop).toHaveBeenCalled();
-    expect(live(app.root)).toBe(false);
+  test("drops a reading that ends after the camera was closed", async () => {
+    let answer = (_: Found[]) => {};
+    const app = await scanning([new Promise<Found[]>((resolve) => (answer = resolve))]);
+    await app.start();
+    button(app.root, "Close")!.click();
+    answer([{ text: "猫" }]);
+    await next();
+    expect(text(app.root)).toBe("");
   });
 
   test("turns off a camera that starts after being closed", async () => {
     const stop = vi.fn();
     let ready = () => {};
-    const app = await withReader(
-      async () => "",
-      () => new Promise((resolve) => (ready = () => resolve({ shoot: async () => new Blob(), stop }))),
-    );
-    button(app.root, "Scan with camera").click();
-    button(app.root, "Close").click();
+    const slow: OpenCamera = () => new Promise((resolve) => (ready = () => resolve({ shoot: async () => new Blob(), stop })));
+    const app = await scanning([[]], { open: slow, stop });
+    button(app.root, "Scan with camera")!.click();
+    button(app.root, "Close")!.click();
     ready();
-    await settle();
+    await next();
     expect(stop).toHaveBeenCalled();
   });
 
   test("says so when there is no camera", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = await withReader(
-      async () => "",
-      async () => {
-        throw new Error("denied");
-      },
-    );
-    button(app.root, "Scan with camera").click();
-    await settle();
+    const denied: OpenCamera = async () => {
+      throw new Error("denied");
+    };
+    const app = await scanning([[]], { open: denied, stop: vi.fn() });
+    await app.start();
     expect(message(app.root)).toContain("Could not open the camera");
     expect(live(app.root)).toBe(false);
     vi.restoreAllMocks();
   });
 
-  test("says that it is reading", async () => {
-    const app = await withReader(() => new Promise(() => {}));
-    await scan(app.root);
-    expect(message(app.root)).toContain("Reading");
-  });
-
-  test.each([
-    ["no text is found", async () => " | ", "No Japanese found"],
-    [
-      "reading fails",
-      async () => {
-        throw new Error("bad image");
-      },
-      "Could not read",
-    ],
-  ])("keeps the typed text when %s", async (_, readPhoto, expected) => {
+  test("tries again after a failed reading", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = await withReader(readPhoto);
-    app.type("犬");
-    await scan(app.root);
-    expect(message(app.root)).toContain(expected);
-    expect(text(app.root)).toBe("犬");
-    expect(app.cards()).toHaveLength(1);
+    const app = await scanning([Promise.reject(new Error("bad image")), [{ text: "猫", box: box(0) }]]);
+    await app.start();
+    expect(message(app.root)).toContain("Could not read");
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(text(app.root)).toBe("猫");
+    expect(message(app.root)).toBe("");
     vi.restoreAllMocks();
-  });
-
-  test("uses only the newest picture", async () => {
-    const answers: ((value: string) => void)[] = [];
-    const app = await withReader(() => new Promise((resolve) => void answers.push(resolve)));
-    await scan(app.root);
-    await scan(app.root);
-    answers[1]("犬");
-    answers[0]("猫");
-    await settle();
-    expect(text(app.root)).toBe("犬");
   });
 });
 
@@ -1085,7 +1136,7 @@ describe("translating into Japanese", () => {
     [...root.querySelectorAll<HTMLButtonElement>(".from button")].find((b) => b.textContent === name)!.click();
   const chosen = (root: HTMLElement) => root.querySelector(".from [aria-pressed=true]")?.textContent;
 
-  async function withTranslators(en: (text: string) => Promise<string>, tr = en, readPhoto?: (photo: Blob) => Promise<string>, store?: Store) {
+  async function withTranslators(en: (text: string) => Promise<string>, tr = en, readPhoto?: ReadPhoto, store?: Store) {
     const root = document.createElement("div");
     const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
     await startApp(root, async () => engine, { toJapanese: { en, tr }, readPhoto, openCamera: camera, store });
@@ -1183,11 +1234,9 @@ describe("translating into Japanese", () => {
 
   test("switches back to Japanese for a scanned text", async () => {
     const en = vi.fn(async () => "x");
-    const app = await withTranslators(en, en, async () => "猫");
+    const app = await withTranslators(en, en, async () => [{ text: "猫" }]);
     choose(app.root, "English");
     [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Scan with camera")!.click();
-    await vi.advanceTimersByTimeAsync(0);
-    [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Capture")!.click();
     await pause();
     expect(chosen(app.root)).toBe("日本語");
     expect(en).not.toHaveBeenCalled();

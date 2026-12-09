@@ -1,11 +1,21 @@
-export type ReadPhoto = (photo: Blob) => Promise<string>;
+// Where a text was found in the photo, in its pixels.
+export type Box = { left: number; top: number; right: number; bottom: number };
+// One block of text, such as a sign or a paragraph, with its lines on separate lines.
+export type Found = { text: string; box?: Box };
+export type ReadPhoto = (photo: Blob) => Promise<Found[]>;
 
-type Block = { paragraphs: { lines: { text: string; confidence: number }[] }[] };
+type Block = {
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+  paragraphs: { lines: { text: string; confidence: number }[] }[];
+};
 
 // On photos Tesseract also "reads" tiles and shadows, with low confidence.
-export function confidentText(blocks: Block[] | null): string {
-  const lines = (blocks ?? []).flatMap((block) => block.paragraphs).flatMap((paragraph) => paragraph.lines);
-  return lines.filter((line) => line.confidence >= 50).map((line) => line.text).join("");
+export function confidentBlocks(blocks: Block[] | null): Found[] {
+  return (blocks ?? []).flatMap(({ bbox, paragraphs }) => {
+    const lines = paragraphs.flatMap((paragraph) => paragraph.lines).filter((line) => line.confidence >= 50);
+    if (lines.length === 0) return [];
+    return [{ text: lines.map((line) => line.text).join(""), box: { left: bbox.x0, top: bbox.y0, right: bbox.x1, bottom: bbox.y1 } }];
+  });
 }
 
 export function createReader(load: () => Promise<ReadPhoto>): ReadPhoto {
@@ -31,5 +41,5 @@ export const readWithTesseract = createReader(async () => {
     gzip: false,
     logger: ({ status, progress }) => console.info(`OCR: ${status} ${Math.round(progress * 100)}%`),
   });
-  return async (photo) => confidentText((await worker.recognize(photo, {}, { blocks: true })).data.blocks);
+  return async (photo) => confidentBlocks((await worker.recognize(photo, {}, { blocks: true })).data.blocks);
 });

@@ -74,7 +74,9 @@ export async function startApp(
     input.value = text;
     input.dispatchEvent(new Event("input"));
   };
-  const scan = readPhoto && scanner(openCamera, readPhoto, fill);
+  // A box tapped in the viewfinder takes the page to the cards of its text.
+  const go = (i: number) => results.children[i]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const scan = readPhoto && scanner(openCamera, readPhoto, fill, go);
   const recent = store && recentTexts(store, fill);
   const saved = store && savedWords(store);
   const savedList = saved && savedPanel(saved, fill, speak);

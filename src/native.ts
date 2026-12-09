@@ -11,7 +11,10 @@ type Files = {
   writeFile: (options: { path: string; data: string; directory: Directory }) => Promise<{ uri: string }>;
   deleteFile: (options: { path: string; directory: Directory }) => Promise<void>;
 };
-type Recognition = { processImage: (options: { path: string; script: Script }) => Promise<{ text: string }> };
+type Rect = { left: number; top: number; right: number; bottom: number };
+type Recognition = {
+  processImage: (options: { path: string; script: Script }) => Promise<{ text: string; blocks?: { text: string; boundingBox?: Rect }[] }>;
+};
 type Translator = {
   downloadModel: (options: { language: Language }) => Promise<void>;
   translate: (options: { text: string; sourceLanguage: Language; targetLanguage: Language }) => Promise<{ text: string }>;
@@ -32,7 +35,9 @@ export function nativeReader(files: Files, recognition: Recognition): ReadPhoto 
     const file = { path: `photo-${count++}`, directory: Directory.Cache };
     const { uri } = await files.writeFile({ ...file, data: await base64(photo) });
     try {
-      return (await recognition.processImage({ path: uri, script: Script.Japanese })).text;
+      const { text, blocks } = await recognition.processImage({ path: uri, script: Script.Japanese });
+      if (!blocks) return [{ text }];
+      return blocks.map((block) => ({ text: block.text, box: block.boundingBox }));
     } finally {
       await files.deleteFile(file);
     }

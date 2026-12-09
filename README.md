@@ -27,13 +27,13 @@ kana-lens reads Japanese for people who are learning it. Point the phone's camer
 
 ## What it does
 
-- **Reads text from the camera.** Photos are read on the phone with Google ML Kit; in the browser, Tesseract does it.
+- **Reads text from the camera as you point it.** Each Japanese text in view gets a numbered box and its own row of cards; English and other writing is left out. The phone reads with Google ML Kit; in the browser, Tesseract does it.
 - **Shows the whole sentence** with furigana, romaji, a translation into English, and how much of it is kanji, hiragana and katakana.
 - **Cuts the sentence into phrases** and names the role of each one: topic, subject, object, place, time, predicate and so on.
 - **Explains every word**: its reading, meaning from JMdict, word class, and what a particle or ending does there.
-- **Opens a word** to the forms of a verb or adjective and to each of its kanji, with meanings, readings, school grade, frequency and an animated stroke order.
+- **Opens a word** to the forms of a verb or adjective and to each kanji and kana it is written with: meanings, readings, school grade, frequency, romaji and an animated stroke order.
 - **Turns English and Turkish into Japanese** (Android app), then reads the Japanese the same way.
-- **Speaks** words and sentences in the browser, with the system voice or with VOICEVOX. The Android app has no voice yet.
+- **Speaks** words and sentences: on Android with the phone's own text-to-speech (it offers to download a Japanese voice if there is none), in the browser with the system voice or with VOICEVOX.
 - **Keeps your words**: save them from any card, review them as flashcards, and export them to Anki. Recent texts are kept too.
 - **Has a kana chart** for learning hiragana and katakana, with sound.
 
