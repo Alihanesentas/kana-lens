@@ -14,9 +14,10 @@ Cycle: write a failing test → write the least code that passes it → refactor
 ## To do
 
 - [x] Build the Android app (needs JDK 21; release builds are signed with a key kept outside the repo)
-- [ ] Publish a release with the APK, and make the repository public
+- [x] Make the repository public, with a README, screenshots and contributor guides
+- [ ] Publish a release with the APK, once the fixed app has been tried on the phone
 - [ ] Pronunciation on Android: the WebView has no speech voice, so it needs a text-to-speech plugin
-- [ ] Try photo reading and translation on a real phone (finishes step 7)
+- [ ] Try photo reading and translation on a real phone (finishes step 7). The first try found the dictionary not loading on Android, now fixed
 - [x] Update the README
 - [x] Dark theme, plainer layout and live camera scanning
 - [x] Kanji details, word classes and pronunciation
@@ -28,4 +29,8 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] Kana chart
 - [x] Sentence words and cards point at each other
 - [x] Sentence structure: phrases and their roles
-- [ ] Merge the `android` branch into `main`
+- [x] English and Turkish into Japanese (Android)
+- [x] Dark theme only, and a Japanese logo
+- [x] Merge the `android` branch into `main`
+- [ ] Spaced review: ask only the saved words that are due
+- [ ] Back up and restore saved words

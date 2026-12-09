@@ -1,39 +1,98 @@
-# kana-lens
+<p align="center">
+  <img src="docs/banner.png" alt="仮名レンズ, kana lens" width="640">
+</p>
 
-Reads Japanese text, typed or scanned with the camera. The text is shown with furigana, cut into phrases that name their role in the sentence (subject, object, topic, predicate…), and split into words. Each word gets its script (hiragana, katakana, kanji), romaji, English meaning, word class and grammar notes; a card opens to the forms of a verb or adjective and to the kanji the word is written with, each drawn stroke by stroke. A translation of the whole text and spoken pronunciation come with it. In the Android app, English or Turkish can be typed too: it is turned into Japanese, and the Japanese is read the same way.
+<p align="center">
+  <a href="https://github.com/Alihanesentas/kana-lens/releases/latest"><img src="https://img.shields.io/github/v/release/Alihanesentas/kana-lens?label=android&color=d9604c" alt="Latest release"></a>
+  <a href="https://github.com/Alihanesentas/kana-lens/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/Alihanesentas/kana-lens/test.yml?branch=main&label=tests" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Alihanesentas/kana-lens?color=928e86" alt="Licence: GPL-3.0"></a>
+</p>
 
-Words can be saved, reviewed as flashcards and exported to Anki. Recent texts and saved words stay on the device. A kana chart is there for learning the two alphabets.
+kana-lens reads Japanese for people who are learning it. Point the phone's camera at a sign, a menu or a page, or type a sentence, and the app takes it apart: readings over the kanji, the phrases and what each one does in the sentence, every word with its meaning and grammar, and the kanji drawn stroke by stroke. It runs on the phone, without an account, and keeps what you save on the device.
 
-Still in development. See [PLAN.md](PLAN.md).
+<table>
+  <tr>
+    <td><img src="docs/screenshots/sentence.png" alt="A sentence with furigana, its phrases and their roles, the share of each script, and an English translation" width="200"></td>
+    <td><img src="docs/screenshots/card.png" alt="The card of 喫茶店 opened to its three kanji, each with meaning, readings and numbered strokes" width="200"></td>
+    <td><img src="docs/screenshots/verb.png" alt="The card of 食べる with its dictionary, polite, negative, past and te forms" width="200"></td>
+    <td><img src="docs/screenshots/kana.png" alt="The start screen with recent texts and the hiragana chart" width="200"></td>
+  </tr>
+  <tr>
+    <td align="center">The sentence</td>
+    <td align="center">Kanji and strokes</td>
+    <td align="center">Verb forms</td>
+    <td align="center">Kana chart</td>
+  </tr>
+</table>
+
+## What it does
+
+- **Reads text from the camera.** Photos are read on the phone with Google ML Kit; in the browser, Tesseract does it.
+- **Shows the whole sentence** with furigana, romaji, a translation into English, and how much of it is kanji, hiragana and katakana.
+- **Cuts the sentence into phrases** and names the role of each one: topic, subject, object, place, time, predicate and so on.
+- **Explains every word**: its reading, meaning from JMdict, word class, and what a particle or ending does there.
+- **Opens a word** to the forms of a verb or adjective and to each of its kanji, with meanings, readings, school grade, frequency and an animated stroke order.
+- **Turns English and Turkish into Japanese** (Android app), then reads the Japanese the same way.
+- **Speaks** words and sentences in the browser, with the system voice or with VOICEVOX. The Android app has no voice yet.
+- **Keeps your words**: save them from any card, review them as flashcards, and export them to Anki. Recent texts are kept too.
+- **Has a kana chart** for learning hiragana and katakana, with sound.
+
+## How it works
+
+```mermaid
+flowchart LR
+    camera["Camera or photo"] --> ocr["Text recognition<br/>ML Kit · Tesseract"]
+    typed["Typed text"] --> split
+    other["English or Turkish"] --> into["Translation into Japanese<br/>ML Kit"] --> split
+    ocr --> split["Word splitter<br/>kuromoji"]
+    split --> words["Words and phrases<br/>readings, roles, grammar"]
+    words --> dict["Dictionaries<br/>JMdict · KANJIDIC2 · KanjiVG"]
+    split --> out["Translation into English<br/>ML Kit · opus-mt"]
+    dict --> cards["Sentence and word cards"]
+    out --> cards
+```
+
+Everything runs on the device. On Android the only downloads after installing are ML Kit's language models, the first time a language is translated.
 
 ## Download
 
-The Android app is on the [releases page](https://github.com/Alihanesentas/kana-lens/releases/latest). Download the `.apk` file on the phone and open it; Android asks once to allow installing apps from the browser or file manager. It needs Android 7 or newer.
+The Android app is on the [releases page](https://github.com/Alihanesentas/kana-lens/releases). Download the `.apk` file on the phone and open it; Android asks once to allow installing apps from your browser or file manager. It needs Android 7 or newer. It is not on Google Play.
 
-## Setup
+The project is young: see [PLAN.md](PLAN.md) for what is done and what is next.
 
-Run `npm install`, then `npm run dictionary`, `npm run strokes` and `npm run model` once to download the data. `npm run dev` starts the app and `npm test` runs the tests. The translation model ([opus-mt-ja-en](https://huggingface.co/Xenova/opus-mt-ja-en), about 115 MB) and the photo reader's files are served by the app itself.
+## Build it yourself
 
-## Stroke order
+You need Node.js 22 or newer.
 
-Run `npm run strokes` once to download the stroke order of each kanji. It comes from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel, under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+```sh
+npm install
+npm run dictionary   # JMdict and KANJIDIC2
+npm run strokes      # KanjiVG stroke order
+npm run model        # translation model (about 115 MB) and photo reader, for the browser
+npm run dev          # opens the app in the browser
+npm test
+```
 
-## Pronunciation
+**Android.** `npm run android` copies the app into `android/`. Open that folder in Android Studio, or run `./gradlew assembleDebug` inside it with JDK 21. On the phone, ML Kit reads photos and translates, so the browser model is left out of the app.
 
-The listen buttons use the system's Japanese voice. For a far more natural voice, install and open [VOICEVOX](https://voicevox.hiroshiba.jp/) before starting the app; it is found at `localhost:50021` and used instead. The voice used is named at the bottom of the page, as its terms ask.
-
-## Android
-
-`npm run android` copies the app into `android/`; open that folder in Android Studio to run it. On the phone, Google ML Kit reads photos and translates.
+**Better voice.** The listen buttons use the system's Japanese voice. For a far more natural one, install and open [VOICEVOX](https://voicevox.hiroshiba.jp/) before starting the app in the browser; it is found at `localhost:50021` and used instead. The voice used is named at the bottom of the page, as its terms ask.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Bugs and ideas go in the [issues](https://github.com/Alihanesentas/kana-lens/issues).
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how the project is set up and tested, and the [issues](https://github.com/Alihanesentas/kana-lens/issues) for what is open.
 
 ## Licence
 
-The code is released under the [GNU General Public License v3.0](LICENSE) or any later version. The dictionary and stroke order data keep their own licences, below.
+The code is released under the [GNU General Public License v3.0](LICENSE) or any later version: you may use, change and share it, and anything you share that is built on it must stay open under the same terms.
 
-## Dictionary
+The data and libraries it uses keep their own licences:
 
-Word meanings come from [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and kanji details from [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), both property of the Electronic Dictionary Research and Development Group, used under the Group's [licence](https://www.edrdg.org/edrdg/licence.html). JSON files by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified).
+| What | Used for | Licence |
+| --- | --- | --- |
+| [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), Electronic Dictionary Research and Development Group, as JSON by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Word meanings, kanji details | [EDRDG licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) |
+| [KanjiVG](https://kanjivg.tagaini.net), Ulrich Apel | Stroke order | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| [kuromoji.js](https://github.com/takuyaa/kuromoji.js) with [mecab-ipadic](https://taku910.github.io/mecab/) | Word splitter and its dictionary | Apache-2.0; IPADIC under its own licence, see kuromoji's [NOTICE](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md) |
+| [opus-mt-ja-en](https://huggingface.co/Helsinki-NLP/opus-mt-ja-en), Helsinki-NLP, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | Apache-2.0 |
+| [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
+| [Google ML Kit](https://developers.google.com/ml-kit) through [capacitor-mlkit](https://github.com/capawesome-team/capacitor-mlkit) | Reading photos and translating on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); plugins Apache-2.0 |
+| [Capacitor](https://capacitorjs.com) | The Android app | MIT |
