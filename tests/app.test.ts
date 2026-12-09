@@ -891,6 +891,12 @@ describe("scanning with the camera", () => {
     expect(live(app.root)).toBe(false);
   });
 
+  test("leaves out what is not Japanese", async () => {
+    const app = await withReader(async () => "Notice 猫\nTEL 098 988");
+    await scan(app.root);
+    expect(text(app.root)).toBe("猫");
+  });
+
   test("can be closed without taking a picture", async () => {
     const device = camera();
     const app = await withReader(async () => "猫", device.open);
@@ -938,7 +944,7 @@ describe("scanning with the camera", () => {
   });
 
   test.each([
-    ["no text is found", async () => " | ", "No text found"],
+    ["no text is found", async () => " | ", "No Japanese found"],
     [
       "reading fails",
       async () => {

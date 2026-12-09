@@ -1,7 +1,7 @@
 import type { Camera, OpenCamera } from "./camera";
 import { action, element } from "./dom";
 import type { ReadPhoto } from "./ocr";
-import { cleanOcrText } from "./ocr-text";
+import { cleanOcrText, japaneseOnly } from "./ocr-text";
 
 // A viewfinder that fills the text box with what is written in front of the camera.
 export function scanner(openCamera: OpenCamera, readPhoto: ReadPhoto, fill: (text: string) => void) {
@@ -51,9 +51,9 @@ export function scanner(openCamera: OpenCamera, readPhoto: ReadPhoto, fill: (tex
       const photo = await current.shoot();
       close();
       message.textContent = "Reading the picture…";
-      const text = cleanOcrText(await readPhoto(photo));
+      const text = japaneseOnly(cleanOcrText(await readPhoto(photo)));
       if (request !== latest) return;
-      message.textContent = text ? "" : "No text found in the picture.";
+      message.textContent = text ? "" : "No Japanese found in the picture.";
       if (text) fill(text);
     } catch (error) {
       console.error(error);
@@ -73,4 +73,3 @@ export function scanner(openCamera: OpenCamera, readPhoto: ReadPhoto, fill: (tex
   return { nodes: [start, viewfinder, message], enable: () => (start.disabled = false) };
 }
 
-import { savedWords, type SavedWord, type SavedWords, type Store } from "./saved";
