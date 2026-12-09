@@ -1,5 +1,6 @@
 import { startApp } from "./app";
 import { createDictionary } from "./dictionary";
+import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
 import { isNative, readWithMlKit, translateWithMlKit } from "./native";
@@ -42,6 +43,10 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     if (!response.ok) throw new Error(`${path} request failed: ${response.status}`);
     return response.json();
   };
-  const [split, words, kanji] = await Promise.all([loadWordSplitter("/dict"), json("/dictionary.json"), json("/kanji.json")]);
+  const [split, words, kanji] = await Promise.all([
+    loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))),
+    json("/dictionary.json"),
+    json("/kanji.json"),
+  ]);
   return { split, lookup: createDictionary(words), kanji: createKanjiLookup(kanji), strokes: strokeLoader("/strokes") };
 }, { translate, readPhoto, speak, store: localStorage });

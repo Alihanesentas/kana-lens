@@ -1,4 +1,7 @@
 import kuromoji from "kuromoji";
+import DictionaryLoader from "kuromoji/src/loader/DictionaryLoader";
+import KuromojiTokenizer from "kuromoji/src/Tokenizer";
+import type { ReadFile } from "./dictionary-file";
 import { grammarNote } from "./grammar";
 import { toRomaji } from "./romaji";
 
@@ -45,16 +48,26 @@ function joinCutWords(tokens: Token[]): Token[] {
   return joined;
 }
 
-export function loadWordSplitter(dicPath: string): Promise<(text: string) => Word[]> {
+type Tokenizer = kuromoji.Tokenizer<kuromoji.IpadicFeatures>;
+
+// kuromoji's own loader, with the file reading done by `read`.
+function buildWith(dicPath: string, read: ReadFile, done: (error: unknown, tokenizer?: Tokenizer) => void) {
+  const loader = new DictionaryLoader(dicPath);
+  loader.loadArrayBuffer = (path, callback) => void read(path).then((data) => callback(null, data), (error) => callback(error, null));
+  loader.load((error, dictionaries) => (error ? done(error) : done(null, new KuromojiTokenizer(dictionaries))));
+}
+
+// Without `read`, kuromoji fetches the files itself.
+export function loadWordSplitter(dicPath: string, read?: ReadFile): Promise<(text: string) => Word[]> {
   return new Promise((resolve, reject) => {
-    kuromoji.builder({ dicPath }).build((error, tokenizer) => {
-      if (error) reject(error);
-      else {
-        resolve((text) => {
-          const tokens = tokenizer.tokenize(text).filter((t) => t.surface_form.trim() !== "");
-          return joinCutWords(tokens).map(toWord);
-        });
-      }
-    });
+    const done = (error: unknown, tokenizer?: Tokenizer) => {
+      if (error || !tokenizer) return reject(error);
+      resolve((text) => {
+        const tokens = tokenizer.tokenize(text).filter((t) => t.surface_form.trim() !== "");
+        return joinCutWords(tokens).map(toWord);
+      });
+    };
+    if (read) buildWith(dicPath, read, done);
+    else kuromoji.builder({ dicPath }).build(done);
   });
 }

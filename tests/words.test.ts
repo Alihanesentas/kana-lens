@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
 import { beforeAll, describe, expect, test } from "vitest";
 import { loadWordSplitter, type Word } from "../src/words";
 
@@ -49,6 +51,24 @@ describe("splitting into words", () => {
 describe("splitting edge cases", () => {
   test("rejects when the dictionary cannot be loaded", async () => {
     await expect(loadWordSplitter("no/such/folder")).rejects.toThrow();
+  });
+
+  test("reads its files through the given reader", async () => {
+    const asked: string[] = [];
+    const read = async (path: string) => {
+      asked.push(path);
+      return new Uint8Array(gunzipSync(await readFile(path))).buffer;
+    };
+    const splitWith = await loadWordSplitter("node_modules/kuromoji/dict", read);
+    expect(splitWith("猫が好き").map((w) => w.surface)).toEqual(["猫", "が", "好き"]);
+    expect(asked).toContain("node_modules/kuromoji/dict/base.dat.gz");
+  }, 30_000);
+
+  test("rejects when the given reader fails", async () => {
+    const read = async () => {
+      throw new Error("not found");
+    };
+    await expect(loadWordSplitter("/dict", read)).rejects.toThrow("not found");
   });
 
   test("does not count blank space or line breaks as words", () => {
