@@ -22,14 +22,27 @@ body {
 }
 [lang="ja"] { font-family: "Hiragino Mincho ProN", "Noto Serif CJK JP", "Yu Mincho", serif; }
 
-h1 {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+/* 仮名レンズ: 仮名 (kana) stamped as a name seal, レンズ (lens) written beside it. */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0 0 1.25rem;
-  padding-left: 0.625rem;
-  border-left: 3px solid var(--seal);
+  font-weight: 400;
 }
+.logo .seal {
+  writing-mode: vertical-rl;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: var(--paper);
+  background: var(--seal);
+  padding: 0.3125rem 0.25rem 0.1875rem;
+  border-radius: 3px;
+}
+.logo .name { font-size: 1.5rem; line-height: 1; letter-spacing: 0.08em; }
+.logo .latin { align-self: flex-end; font-size: 0.6875rem; letter-spacing: 0.12em; color: var(--muted); }
 h2, p, ul { margin: 0.125rem 0; }
 p:empty { margin: 0; }
 
