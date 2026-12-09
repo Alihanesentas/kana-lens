@@ -8,7 +8,8 @@ import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
 import { audioPlayer, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
-import { bundledVoice, loadPiper } from "./voice";
+import { bundledVoice, loadKokoro } from "./voice";
+import { loadOnce } from "./load-once";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
@@ -40,8 +41,10 @@ const note = (text: string) => {
   voiceNote.textContent = text;
   voiceNote.hidden = !text;
 };
+// The word splitter is shared: the app shows the words, the voice reads how each is said.
+const splitter = loadOnce(() => loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))));
 const bundled = bundledVoice({
-  load: loadPiper,
+  load: () => loadKokoro(splitter),
   player,
   loading: (busy) => note(busy ? "Loading the voice…" : ""),
   failed: () => {
@@ -71,7 +74,7 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     return response.json();
   };
   const [split, words, kanji] = await Promise.all([
-    loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))),
+    splitter(),
     json("/dictionary.json"),
     json("/kanji.json"),
   ]);

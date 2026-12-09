@@ -33,7 +33,7 @@ kana-lens reads Japanese for people who are learning it. Point the phone's camer
 - **Explains every word**: its reading, meaning from JMdict, word class, and what a particle or ending does there.
 - **Opens a word** to the forms of a verb or adjective and to each kanji and kana it is written with: meanings, readings, school grade, frequency, romaji and an animated stroke order.
 - **Turns English and Turkish into Japanese** (Android app), then reads the Japanese the same way.
-- **Speaks** words and sentences with a Japanese voice that comes with the app ([Piper Plus](https://github.com/ayutaz/piper-plus), CSS10 model), the same on every phone and without a network. In the browser, VOICEVOX is used instead when it runs.
+- **Speaks** words and sentences with a Japanese voice that comes with the app ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), its jf_gongitsune voice), the same on every phone and without a network. In the browser, VOICEVOX is used instead when it runs.
 - **Finds Japanese words for English and Turkish ones** in the dictionary, also when they are spelled a little wrong.
 - **Keeps your words**: save them from any card and review them as flashcards; a word you know comes back after a day, then three, then a week and longer. Export them to Anki, or back them up to a file and restore them on another phone. Recent texts are kept too.
 - **Has a kana chart** for learning hiragana and katakana, with sound.
@@ -70,7 +70,7 @@ npm install
 npm run dictionary   # JMdict and KANJIDIC2
 npm run strokes      # KanjiVG stroke order
 npm run model        # translation model (about 115 MB) and photo reader, for the browser
-npm run voice        # the Japanese voice (about 40 MB)
+npm run voice        # the Japanese voice (about 93 MB)
 npm run dev          # opens the app in the browser
 npm test
 ```
@@ -97,5 +97,5 @@ The data and libraries it uses keep their own licences:
 | [opus-mt-ja-en](https://huggingface.co/Helsinki-NLP/opus-mt-ja-en), Helsinki-NLP, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | Apache-2.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
 | [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) and [capacitor-mlkit](https://github.com/capawesome-team/capacitor-mlkit) | Reading the camera and translating on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX and plugins Apache-2.0 |
-| [Piper Plus](https://github.com/ayutaz/piper-plus) with its [CSS10 Japanese model](https://huggingface.co/ayousanz/piper-plus-css10-ja-6lang), run by [ONNX Runtime Web](https://onnxruntime.ai) | The Japanese voice | MIT; the model is trained on [CSS10](https://github.com/Kyubyong/css10) Japanese, public-domain LibriVox recordings; Open JTalk and the NAIST Japanese Dictionary inside it are BSD-3-Clause; ONNX Runtime MIT |
+| [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) as [8-bit ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) with the jf_gongitsune voice, run by [ONNX Runtime Web](https://onnxruntime.ai); its Japanese sounds follow [misaki](https://github.com/hexgrad/misaki) | The Japanese voice | Apache-2.0; misaki MIT; ONNX Runtime MIT |
 | [Capacitor](https://capacitorjs.com) | The Android app | MIT |

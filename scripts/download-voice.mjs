@@ -1,14 +1,16 @@
 // Downloads the Japanese voice into public/voice, so the app speaks without a network or the phone's own voices.
-// Piper Plus CSS10 Japanese model: trained on the CSS10 Japanese recordings, which are in the public domain.
-import { createWriteStream, existsSync, mkdirSync, renameSync } from "node:fs";
+// Kokoro 82M (Apache-2.0), its 8-bit model, with the jf_gongitsune voice.
+import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const REPO = "ayousanz/piper-plus-css10-ja-6lang";
-const FILES = { "css10-ja-6lang-fp16.onnx": "css10-ja.onnx", "config.json": "css10-ja.onnx.json" };
+const REPO = "onnx-community/Kokoro-82M-v1.0-ONNX";
+const FILES = { "onnx/model_quantized.onnx": "kokoro.onnx", "voices/jf_gongitsune.bin": "jf_gongitsune.bin" };
 
 mkdirSync("public/voice", { recursive: true });
+// The voice the app had before.
+for (const old of ["css10-ja.onnx", "css10-ja.onnx.json"]) rmSync(join("public/voice", old), { force: true });
 for (const [file, name] of Object.entries(FILES)) {
   const target = join("public/voice", name);
   if (existsSync(target)) continue;

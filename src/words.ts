@@ -5,7 +5,8 @@ import type { ReadFile } from "./dictionary-file";
 import { grammarNote } from "./grammar";
 import { toRomaji } from "./romaji";
 
-export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; notes?: string[] };
+// `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it.
+export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; pronunciation?: string; notes?: string[] };
 
 type Token = kuromoji.IpadicFeatures & { notes?: string[] };
 
@@ -23,7 +24,8 @@ function toWord(token: Token): Word {
   }
 
   const conjugation = token.conjugated_type === "*" ? undefined : token.conjugated_type;
-  return { surface, base, reading, romaji: toRomaji(spoken), spoken, pos: token.pos, detail: token.pos_detail_1, conjugation, notes: token.notes };
+  const pronunciation = token.pronunciation ?? reading;
+  return { surface, base, reading, romaji: toRomaji(spoken), spoken, pronunciation, pos: token.pos, detail: token.pos_detail_1, conjugation, notes: token.notes };
 }
 
 // A verb or adjective cut after a small tsu (行っ + た) is one spoken word.
@@ -38,7 +40,7 @@ function joinCutWords(tokens: Token[]): Token[] {
         ...last,
         surface_form: last.surface_form + token.surface_form,
         reading: last.reading + (token.reading ?? token.surface_form),
-        pronunciation: undefined,
+        pronunciation: (last.pronunciation ?? last.reading) + (token.pronunciation ?? token.reading ?? token.surface_form),
         notes: [...(last.notes ?? []), ...(token.notes ?? [])],
       };
     } else {
