@@ -874,6 +874,80 @@ describe("reviewing saved words", () => {
   });
 });
 
+describe("spaced review", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const NOW = new Date("2026-12-09T09:00:00Z").getTime();
+  const cat = { surface: "猫", reading: "ネコ", romaji: "neko", meaning: "cat" };
+  const dog = { surface: "犬", reading: "イヌ", romaji: "inu", meaning: "dog" };
+  beforeEach(() => void vi.useFakeTimers({ now: NOW }));
+  afterEach(() => void vi.useRealTimers());
+
+  const start = async (saved: unknown[]) => {
+    const data = new Map([["saved", JSON.stringify(saved)]]);
+    const store: Store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+    const app = await open(undefined, undefined, undefined, undefined, undefined, store);
+    const press = (name: string) =>
+      [...app.root.querySelectorAll<HTMLButtonElement>(".saved button")].find((b) => b.textContent === name)!.click();
+    const view = () => app.root.querySelector(".review")?.textContent ?? "";
+    const kept = (surface: string) => JSON.parse(data.get("saved")!).find((w: { surface: string }) => w.surface === surface);
+    return { ...app, press, view, kept };
+  };
+
+  test("asks only the words whose day has come, and says how many there are", async () => {
+    const app = await start([{ ...cat, box: 2, due: NOW + DAY }, dog]);
+    expect(app.root.querySelector(".saved .due")!.textContent).toBe("1 due");
+    app.press("Review");
+    expect(app.view()).toContain("犬");
+    expect(app.view()).toContain("1 left");
+  });
+
+  test("puts a known word off for longer each time", async () => {
+    const app = await start([cat]);
+    app.press("Review");
+    app.press("Show answer");
+    app.press("Got it");
+    expect(app.kept("猫")).toMatchObject({ box: 1, due: NOW + DAY });
+    vi.setSystemTime(NOW + DAY);
+    app.press("Close");
+    app.press("Review");
+    app.press("Show answer");
+    app.press("Got it");
+    expect(app.kept("猫")).toMatchObject({ box: 2, due: NOW + 4 * DAY });
+  });
+
+  test("starts a missed word over and asks it again in the same review", async () => {
+    const app = await start([{ ...cat, box: 4, due: NOW }]);
+    app.press("Review");
+    app.press("Show answer");
+    app.press("Again");
+    expect(app.kept("猫")).toMatchObject({ box: 0, due: NOW });
+    expect(app.view()).toContain("1 left");
+    app.press("Show answer");
+    app.press("Got it");
+    expect(app.kept("猫")).toMatchObject({ box: 1, due: NOW + DAY });
+  });
+
+  test("says when the next word comes up, and can go over all of them anyway", async () => {
+    const app = await start([{ ...cat, box: 1, due: NOW + DAY }, { ...dog, box: 3, due: NOW + 7 * DAY }]);
+    expect(app.root.querySelector(".saved .due")!.textContent).toBe("None due");
+    app.press("Review");
+    expect(app.view()).toContain("Nothing to review now");
+    expect(app.view()).toContain("next word comes up tomorrow");
+    app.press("Review all");
+    expect(app.view()).toContain("猫");
+    expect(app.view()).toContain("2 left");
+  });
+
+  test("keeps the progress of a word only while it is saved", async () => {
+    const app = await start([{ ...cat, box: 3, due: NOW + 7 * DAY }]);
+    app.type("猫");
+    const save = () => app.root.querySelector<HTMLButtonElement>("article button.save")!;
+    save().click();
+    save().click();
+    expect(app.kept("猫").box).toBeUndefined();
+  });
+});
+
 describe("the translation of each line", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());

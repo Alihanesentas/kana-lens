@@ -80,8 +80,9 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
   const node = document.createElement("details");
   node.className = "saved";
   const summary = element("summary");
-  // While reviewing: the words still to answer, and whether the answer is showing.
-  let review: { queue: SavedWord[]; revealed: boolean } | undefined;
+  // While reviewing: the words still to answer, whether the answer is showing,
+  // and whether the review began with no word due.
+  let review: { queue: SavedWord[]; revealed: boolean; nothingDue?: boolean } | undefined;
 
   function listView(words: SavedWord[]): HTMLElement[] {
     const list = element("ul");
@@ -95,18 +96,32 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
       row.append(name, element("span", word.romaji, "romaji"), element("span", word.meaning, "meaning"), remove);
       list.append(row);
     }
+    const due = saved.due().length;
     const buttons = element("div", "", "tools");
-    buttons.append(action("Export", () => exportWords(saved.list()), "toggle"), action("Review", startReview, "toggle"));
+    buttons.append(
+      element("span", due > 0 ? `${due} due` : "None due", "due"),
+      action("Export", () => exportWords(saved.list()), "toggle"),
+      action("Review", () => startReview(false), "toggle"),
+    );
     return [buttons, list];
   }
 
+  // Tomorrow, or in so many days.
+  function whenNext(): string {
+    const next = saved.next();
+    if (next === undefined) return "";
+    const days = Math.max(1, Math.ceil((next - Date.now()) / (24 * 60 * 60 * 1000)));
+    return days === 1 ? "The next word comes up tomorrow." : `The next word comes up in ${days} days.`;
+  }
+
   function reviewView(state: NonNullable<typeof review>): HTMLElement {
-    const next = (again: boolean) => () => {
+    // Saving the answer redraws the panel, so the queue moves on first.
+    const next = (knew: boolean) => () => {
       const [first, ...rest] = state.queue;
       if (!first) return;
-      state.queue = again ? [...rest, first] : rest;
+      state.queue = knew ? rest : [...rest, first];
       state.revealed = false;
-      render();
+      saved.answer(first.surface, knew);
     };
     const view = element("div", "", "review");
     view.setAttribute("aria-live", "polite");
@@ -118,11 +133,16 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
     // 1 and 2 answer like the buttons; Escape leaves.
     view.addEventListener("keydown", (event) => {
       if (event.key === "Escape") close.click();
-      else if (state.revealed && event.key === "1") next(true)();
-      else if (state.revealed && event.key === "2") next(false)();
+      else if (state.revealed && event.key === "1") next(false)();
+      else if (state.revealed && event.key === "2") next(true)();
     });
+    if (!word && state.nothingDue) {
+      const note = element("p", `Nothing to review now. ${whenNext()}`.trim(), "done");
+      view.append(note, action("Review all", () => startReview(true), "primary"), close);
+      return view;
+    }
     if (!word) {
-      view.append(element("p", "All done.", "done"), close);
+      view.append(element("p", `All done. ${whenNext()}`.trim(), "done"), close);
       return view;
     }
     const front = element("p", "", "front");
@@ -142,13 +162,15 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
     const answer = element("div", "", "answer");
     answer.append(element("p", word.romaji, "romaji"), element("p", word.meaning, "meaning"));
     if (speak) answer.append(listenButton(speak, word.reading, `Listen to ${word.surface}`));
-    controls.append(action("Again", next(true)), action("Got it", next(false), "primary"));
+    controls.append(action("Again", next(false)), action("Got it", next(true), "primary"));
     view.append(count, front, answer, controls, close);
     return view;
   }
 
-  function startReview() {
-    review = { queue: [...saved.list()], revealed: false };
+  // Only the words that are due, unless all are asked for.
+  function startReview(all: boolean) {
+    const queue = all ? saved.list() : saved.due();
+    review = { queue: [...queue], revealed: false, nothingDue: queue.length === 0 };
     render();
   }
 

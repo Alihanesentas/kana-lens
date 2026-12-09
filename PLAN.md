@@ -32,5 +32,5 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] English and Turkish into Japanese (Android)
 - [x] Dark theme only, and a Japanese logo
 - [x] Merge the `android` branch into `main`
-- [ ] Spaced review: ask only the saved words that are due
+- [x] Spaced review: ask only the saved words that are due
 - [ ] Back up and restore saved words
