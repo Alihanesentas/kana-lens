@@ -12,7 +12,8 @@
     "dictionary": "node scripts/build-dictionary.mjs",
     "strokes": "node scripts/build-strokes.mjs",
     "model": "node scripts/download-model.mjs",
-    "android": "npm run build && rm -rf dist/models dist/ocr dist/assets/ort-wasm* && cap sync android"
+    "android": "npm run build && node scripts/prune-android.mjs && cap sync android",
+    "voice": "node scripts/download-voice.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
@@ -29,6 +30,8 @@
     "@capacitor/core": "^8.6.3",
     "@huggingface/transformers": "^4.3.2",
     "kuromoji": "^0.1.2",
+    "onnxruntime-web": "^1.31.1",
+    "piper-plus": "^0.9.1",
     "tesseract.js": "^7.0.0"
   }
 }

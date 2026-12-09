@@ -1,44 +1,4 @@
-import { action, element } from "./dom";
-
 export type Speak = (text: string) => void;
-
-// Asks to download a Japanese voice; a phone may come without one.
-export function voiceNotice(install: () => Promise<void>): () => void {
-  let shown: HTMLElement | undefined;
-  return () => {
-    if (shown?.isConnected) return;
-    const notice = element("div", "", "notice");
-    notice.setAttribute("role", "status");
-    const close = () => notice.remove();
-    notice.append(
-      element("p", "This phone has no Japanese voice yet. It can be downloaded once, then works offline."),
-      action("Download voice", () => {
-        close();
-        install().catch(console.error);
-      }, "primary"),
-      action("Not now", close),
-    );
-    document.body.append(notice);
-    shown = notice;
-  };
-}
-
-// The browser's own Japanese voice; undefined where there is none, such as the Android WebView.
-export function deviceSpeech(): Speak | undefined {
-  if (typeof speechSynthesis === "undefined") return undefined;
-  return (text) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "ja-JP";
-    utterance.rate = 0.9;
-    const voices = speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").startsWith("ja"));
-    // The plain voices sound more natural than the novelty ones listed first on a Mac.
-    const voice = voices.find((v) => /Kyoko|O-ren|Google/.test(v.name)) ?? voices[0];
-    if (voice) utterance.voice = voice;
-    // A new word cuts off the one still being read.
-    speechSynthesis.cancel();
-    speechSynthesis.speak(utterance);
-  };
-}
 
 export type Player = { play: (audio: Blob) => void; stop: () => void };
 

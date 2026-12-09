@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
-import { Language, nativeSpeech, nativeTranslator } from "../src/native";
+import { Language, nativeTranslator } from "../src/native";
 
 describe("translating with ML Kit", () => {
   const plugin = () => ({
@@ -38,33 +38,5 @@ describe("translating with ML Kit", () => {
     const translate = nativeTranslator(translation);
     await expect(translate("猫")).rejects.toThrow("offline");
     expect(await translate("猫")).toBe("en:猫");
-  });
-});
-
-describe("speaking with the phone's voice", () => {
-  const settle = () => new Promise((resolve) => setTimeout(resolve));
-
-  test("says the text in Japanese", async () => {
-    const voice = { speak: vi.fn(async (_: { text: string }) => {}) };
-    nativeSpeech(voice, () => {})("猫");
-    expect(voice.speak).toHaveBeenCalledWith({ text: "猫" });
-  });
-
-  test("offers a voice when the phone has no Japanese one", async () => {
-    const missing = vi.fn();
-    const voice = { speak: vi.fn(async () => Promise.reject(Object.assign(new Error("none"), { code: "NO_VOICE" }))) };
-    nativeSpeech(voice, missing)("猫");
-    await settle();
-    expect(missing).toHaveBeenCalledOnce();
-  });
-
-  test("only logs other failures", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const missing = vi.fn();
-    nativeSpeech({ speak: async () => Promise.reject(new Error("busy")) }, missing)("猫");
-    await settle();
-    expect(missing).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalled();
-    error.mockRestore();
   });
 });

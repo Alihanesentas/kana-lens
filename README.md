@@ -27,13 +27,14 @@ kana-lens reads Japanese for people who are learning it. Point the phone's camer
 
 ## What it does
 
-- **Reads text from the camera as you point it.** Each Japanese text in view gets a numbered box and its own row of cards; English and other writing is left out. The phone reads with Google ML Kit; in the browser, Tesseract does it.
+- **Reads text from the camera as you point it.** Each Japanese text in view gets a numbered box and its own row of cards; English and other writing is left out. On the phone, Android shows the camera and Google ML Kit reads it as it runs; in the browser, Tesseract does it.
 - **Shows the whole sentence** with furigana, romaji, a translation into English, and how much of it is kanji, hiragana and katakana.
 - **Cuts the sentence into phrases** and names the role of each one: topic, subject, object, place, time, predicate and so on.
 - **Explains every word**: its reading, meaning from JMdict, word class, and what a particle or ending does there.
 - **Opens a word** to the forms of a verb or adjective and to each kanji and kana it is written with: meanings, readings, school grade, frequency, romaji and an animated stroke order.
 - **Turns English and Turkish into Japanese** (Android app), then reads the Japanese the same way.
-- **Speaks** words and sentences: on Android with the phone's own text-to-speech (it offers to download a Japanese voice if there is none), in the browser with the system voice or with VOICEVOX.
+- **Speaks** words and sentences with a Japanese voice that comes with the app ([Piper Plus](https://github.com/ayutaz/piper-plus), CSS10 model), the same on every phone and without a network. In the browser, VOICEVOX is used instead when it runs.
+- **Finds Japanese words for English and Turkish ones** in the dictionary, also when they are spelled a little wrong.
 - **Keeps your words**: save them from any card, review them as flashcards, and export them to Anki. Recent texts are kept too.
 - **Has a kana chart** for learning hiragana and katakana, with sound.
 
@@ -69,13 +70,14 @@ npm install
 npm run dictionary   # JMdict and KANJIDIC2
 npm run strokes      # KanjiVG stroke order
 npm run model        # translation model (about 115 MB) and photo reader, for the browser
+npm run voice        # the Japanese voice (about 40 MB)
 npm run dev          # opens the app in the browser
 npm test
 ```
 
-**Android.** `npm run android` copies the app into `android/`. Open that folder in Android Studio, or run `./gradlew assembleDebug` inside it with JDK 21. On the phone, ML Kit reads photos and translates, so the browser model is left out of the app.
+**Android.** `npm run android` copies the app into `android/`. Open that folder in Android Studio, or run `./gradlew assembleDebug` inside it with JDK 21. On the phone, ML Kit reads the camera and translates, so the browser model is left out of the app.
 
-**Better voice.** The listen buttons use the system's Japanese voice. For a far more natural one, install and open [VOICEVOX](https://voicevox.hiroshiba.jp/) before starting the app in the browser; it is found at `localhost:50021` and used instead. The voice used is named at the bottom of the page, as its terms ask.
+**Other voice.** The listen buttons use the voice that comes with the app. For a more natural one in the browser, install and open [VOICEVOX](https://voicevox.hiroshiba.jp/) before starting the app in the browser; it is found at `localhost:50021` and used instead. The voice used is named at the bottom of the page, as its terms ask.
 
 ## Contributing
 
@@ -94,5 +96,6 @@ The data and libraries it uses keep their own licences:
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) with [mecab-ipadic](https://taku910.github.io/mecab/) | Word splitter and its dictionary | Apache-2.0; IPADIC under its own licence, see kuromoji's [NOTICE](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md) |
 | [opus-mt-ja-en](https://huggingface.co/Helsinki-NLP/opus-mt-ja-en), Helsinki-NLP, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | Apache-2.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
-| [Google ML Kit](https://developers.google.com/ml-kit) through [capacitor-mlkit](https://github.com/capawesome-team/capacitor-mlkit) | Reading photos and translating on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); plugins Apache-2.0 |
+| [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) and [capacitor-mlkit](https://github.com/capawesome-team/capacitor-mlkit) | Reading the camera and translating on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX and plugins Apache-2.0 |
+| [Piper Plus](https://github.com/ayutaz/piper-plus) with its [CSS10 Japanese model](https://huggingface.co/ayousanz/piper-plus-css10-ja-6lang), run by [ONNX Runtime Web](https://onnxruntime.ai) | The Japanese voice | MIT; the model is trained on [CSS10](https://github.com/Kyubyong/css10) Japanese, public-domain LibriVox recordings; Open JTalk and the NAIST Japanese Dictionary inside it are BSD-3-Clause; ONNX Runtime MIT |
 | [Capacitor](https://capacitorjs.com) | The Android app | MIT |

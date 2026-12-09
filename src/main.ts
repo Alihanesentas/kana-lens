@@ -3,11 +3,12 @@ import { createDictionary, type Entry } from "./dictionary";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, JapaneseVoice, Language, LiveText, nativeSpeech, translateWithMlKit } from "./native";
+import { isNative, Language, LiveText, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
-import { audioPlayer, deviceSpeech, findVoicevox, voiceNotice, voicevoxSpeech, type Speak } from "./speech";
+import { audioPlayer, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
+import { bundledVoice, loadPiper } from "./voice";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
@@ -25,24 +26,39 @@ const toJapanese = isNative()
   : undefined;
 const toEnglish = isNative() ? translateWithMlKit(Language.Turkish, Language.English) : undefined;
 
-// On Android the phone's text-to-speech speaks. In the browser VOICEVOX does when it runs
-// on this computer; otherwise the system voice does.
+// The voice that comes with the app speaks everywhere. In the browser VOICEVOX speaks instead
+// when it runs on this computer, as it sounds more natural still.
 const VOICEVOX = "http://localhost:50021";
-const systemVoice = deviceSpeech();
-const voicevox = isNative() ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
 const player = audioPlayer();
+const voiceNote = document.createElement("p");
+voiceNote.className = "notice";
+voiceNote.setAttribute("role", "status");
+voiceNote.hidden = true;
+document.body.append(voiceNote);
+const note = (text: string) => {
+  voiceNote.textContent = text;
+  voiceNote.hidden = !text;
+};
+const bundled = bundledVoice({
+  load: loadPiper,
+  player,
+  loading: (busy) => note(busy ? "Loading the voice…" : ""),
+  failed: () => {
+    note("The voice could not be loaded.");
+    setTimeout(() => note(""), 4000);
+  },
+});
+const voicevox = isNative() ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
 let speakWithVoicevox: Speak | undefined;
 voicevox.then((voice) => {
   if (!voice) return;
-  speakWithVoicevox = voicevoxSpeech({ url: VOICEVOX, speaker: voice.speaker, player, fallback: systemVoice });
+  speakWithVoicevox = voicevoxSpeech({ url: VOICEVOX, speaker: voice.speaker, player, fallback: bundled });
   const credit = document.createElement("p");
   credit.className = "credit";
   credit.textContent = `Voice: VOICEVOX:${voice.name}`;
   document.body.append(credit);
 });
-const speak: Speak | undefined = isNative()
-  ? nativeSpeech(JapaneseVoice, voiceNotice(() => JapaneseVoice.install()))
-  : (text) => void voicevox.then(() => (speakWithVoicevox ?? systemVoice)?.(text));
+const speak: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? bundled)(text));
 
 // Loads the model while the page opens, so the first sentence does not wait for it.
 translate("猫").catch(console.error);
