@@ -1,6 +1,7 @@
 import { env, pipeline } from "@huggingface/transformers";
-import runtimeCode from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
-import runtimeBinary from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
+// The runtime files of transformers' own ONNX runtime, not the voice's (see vite.config.ts).
+import runtimeCode from "translation-runtime/ort-wasm-simd-threaded.asyncify.mjs?url";
+import runtimeBinary from "translation-runtime/ort-wasm-simd-threaded.asyncify.wasm?url";
 import { createTranslator } from "./translator";
 
 // Everything comes from our own server (`npm run model`), nothing from outside.
