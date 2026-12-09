@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "0.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +16,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release builds are signed only where the key is set up, in ~/.gradle/gradle.properties.
+    // Without it the release APK comes out unsigned; debug builds always work.
+    signingConfigs {
+        if (project.hasProperty('kanaLensStoreFile')) {
+            release {
+                storeFile file(kanaLensStoreFile)
+                storePassword kanaLensStorePassword
+                keyAlias kanaLensKeyAlias
+                keyPassword kanaLensStorePassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (project.hasProperty('kanaLensStoreFile')) signingConfig signingConfigs.release
+            // Phones are ARM; the x86 libraries only serve emulators.
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

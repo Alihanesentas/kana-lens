@@ -13,7 +13,8 @@ Cycle: write a failing test → write the least code that passes it → refactor
 
 ## To do
 
-- [ ] Build the Android app (the last try failed: the Gradle download timed out)
+- [x] Build the Android app (needs JDK 21; release builds are signed with a key kept outside the repo)
+- [ ] Publish a release with the APK, and make the repository public
 - [ ] Pronunciation on Android: the WebView has no speech voice, so it needs a text-to-speech plugin
 - [ ] Try photo reading and translation on a real phone (finishes step 7)
 - [x] Update the README
