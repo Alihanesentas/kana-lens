@@ -104,6 +104,26 @@ textarea {
   border-radius: 999px;
 }
 .recent button:hover { border-color: var(--muted); }
+/* Dictionary words for English or Turkish typed in the box. */
+.found { margin-top: 0.75rem; }
+.found .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.found .list { display: grid; margin-top: 0.375rem; border-top: 1px solid var(--line); }
+.found button {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.375rem 0.25rem;
+  text-align: left;
+  font-weight: 400;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.found button:hover .word { color: var(--seal); }
+.found .word { font-size: 1.125rem; }
+.found .kana, .found .meaning { color: var(--muted); font-size: 0.875rem; }
+.found .meaning { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saved { margin-top: 1rem; }
 .saved summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
 .saved .tools { display: flex; justify-content: flex-end; gap: 0.375rem; margin-top: 0.375rem; }

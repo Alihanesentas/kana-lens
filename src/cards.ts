@@ -16,6 +16,8 @@ export type Engine = {
   lookup: (word: Word) => Entry[];
   kanji?: (char: string) => Kanji | undefined;
   strokes?: LoadStrokes;
+  // Japanese words for an English one, best first.
+  find?: (english: string) => Entry[];
 };
 
 const BOOKMARK =

@@ -1158,10 +1158,16 @@ describe("translating into Japanese", () => {
     [...root.querySelectorAll<HTMLButtonElement>(".from button")].find((b) => b.textContent === name)!.click();
   const chosen = (root: HTMLElement) => root.querySelector(".from [aria-pressed=true]")?.textContent;
 
-  async function withTranslators(en: (text: string) => Promise<string>, tr = en, readPhoto?: ReadPhoto, store?: Store) {
+  async function withTranslators(
+    en: (text: string) => Promise<string>,
+    tr = en,
+    readPhoto?: ReadPhoto,
+    store?: Store,
+    { find, toEnglish }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string> } = {},
+  ) {
     const root = document.createElement("div");
     const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
-    await startApp(root, async () => engine, { toJapanese: { en, tr }, readPhoto, openCamera: camera, store });
+    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, readPhoto, openCamera: camera, store });
     const type = (text: string) => {
       const input = root.querySelector("textarea")!;
       input.value = text;
@@ -1231,6 +1237,56 @@ describe("translating into Japanese", () => {
     await pause();
     expect(app.root.querySelector(".sentence")!.textContent).toContain("犬");
     expect(app.root.querySelector(".sentence")!.textContent).not.toContain("猫");
+  });
+
+  const cat = { kanji: ["猫"], kana: ["ねこ"], meanings: ["cat (esp. the domestic cat)", "shamisen"] };
+  const find = (english: string) => (english.trim() === "cat" ? [cat] : []);
+  const found = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".found button")];
+
+  test("lists Japanese words for an English word", async () => {
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { find });
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(app.root.querySelector(".found .label")!.textContent).toBe("Japanese words for “cat”");
+    const [first] = found(app.root);
+    expect(first!.textContent).toContain("猫");
+    expect(first!.textContent).toContain("ねこ");
+    expect(first!.textContent).toContain("cat (esp. the domestic cat)");
+    first!.click();
+    expect(chosen(app.root)).toBe("日本語");
+    expect(app.root.querySelector("textarea")!.value).toBe("猫");
+    expect(found(app.root)).toEqual([]);
+    expect(app.cards()).toHaveLength(1);
+  });
+
+  test("looks a Turkish word up through English", async () => {
+    const toEnglish = vi.fn(async () => "cat");
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { find, toEnglish });
+    choose(app.root, "Türkçe");
+    app.type("kedi");
+    await pause();
+    expect(toEnglish).toHaveBeenCalledWith("kedi");
+    expect(found(app.root)[0]!.textContent).toContain("猫");
+  });
+
+  test("still lists words when the sentence translation fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = await withTranslators(async () => Promise.reject(new Error("offline")), undefined, undefined, undefined, { find });
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(found(app.root)).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  test("says so when the translation gives back no Japanese", async () => {
+    const app = await withTranslators(async () => "cat");
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(app.root.querySelector("[role=status]")!.textContent).toContain("No Japanese translation");
+    expect(app.cards()).toHaveLength(0);
   });
 
   test("says so when the translation fails", async () => {

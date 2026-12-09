@@ -1,10 +1,11 @@
 import { startApp } from "./app";
-import { createDictionary } from "./dictionary";
+import { createDictionary, type Entry } from "./dictionary";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
 import { isNative, JapaneseVoice, Language, nativeSpeech, readWithMlKit, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
+import { createReverseDictionary } from "./reverse";
 import { audioPlayer, deviceSpeech, findVoicevox, voiceNotice, voicevoxSpeech, type Speak } from "./speech";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
@@ -19,6 +20,7 @@ const readPhoto = isNative() ? readWithMlKit() : readWithTesseract;
 const toJapanese = isNative()
   ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
   : undefined;
+const toEnglish = isNative() ? translateWithMlKit(Language.Turkish, Language.English) : undefined;
 
 // On Android the phone's text-to-speech speaks. In the browser VOICEVOX does when it runs
 // on this computer; otherwise the system voice does.
@@ -53,5 +55,10 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     json("/dictionary.json"),
     json("/kanji.json"),
   ]);
-  return { split, lookup: createDictionary(words), kanji: createKanjiLookup(kanji), strokes: strokeLoader("/strokes") };
-}, { translate, toJapanese, readPhoto, speak, store: localStorage });
+  const findKanji = createKanjiLookup(kanji);
+  // Built on the first search, so that opening the app does not wait for it.
+  let reverse: ((english: string) => Entry[]) | undefined;
+  const find = (english: string) =>
+    (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
+  return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
+}, { translate, toJapanese, toEnglish, readPhoto, speak, store: localStorage });
