@@ -10,6 +10,7 @@ import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import { wordClasses } from "./word-class";
+import type { Word } from "./words";
 
 export type { Engine } from "./cards";
 export type { Store } from "./saved";
@@ -43,8 +44,7 @@ export async function startApp(
   input.disabled = true;
   const status = element("p", "Loading dictionary…");
   status.setAttribute("role", "status");
-  const whole = element("div");
-  const results = element("section", "", "cards");
+  const results = element("div", "", "passages");
 
   // The language typed in. Anything but Japanese is turned into Japanese first.
   let from: Language = "ja";
@@ -86,7 +86,7 @@ export async function startApp(
     if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
   });
   const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
-  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, whole, results);
+  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, results);
 
   let engine: Engine;
   try {
@@ -100,30 +100,51 @@ export async function startApp(
   status.textContent = "";
   input.disabled = false;
   scan?.enable();
-  const translation = translate && translator(translate);
+  // One translator for each line, so each keeps its own answer while the others change.
+  const translations: ((text: string) => HTMLElement)[] = [];
   // Hiding the readings lets the reader test themself; the choice outlives each new sentence.
   const furiganaToggle = () => {
     const button = action("Furigana", () => {
-      const hidden = root.classList.toggle("no-furigana");
-      button.setAttribute("aria-pressed", String(!hidden));
+      const shown = !root.classList.toggle("no-furigana");
+      root.querySelectorAll("[data-furigana]").forEach((b) => b.setAttribute("aria-pressed", String(shown)));
     }, "toggle");
+    button.dataset.furigana = "";
     button.setAttribute("aria-pressed", String(!root.classList.contains("no-furigana")));
     return button;
   };
-  // A text is kept once typing pauses, so half-typed words are not.
+
+  // A line of text with its sentence above and its word cards in a row below.
+  function passage(text: string, words: Word[], i: number, count: number): HTMLElement {
+    const node = element("section", "", "passage");
+    if (count > 1) {
+      node.append(element("span", String(i + 1), "number"));
+      node.setAttribute("aria-label", `Text ${i + 1}`);
+    }
+    const translation = translate && (translations[i] ??= translator(translate))(text);
+    const whole = sentence(text, words, { translation, speak, furiganaToggle });
+    const kinds = wordClasses(words);
+    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved), w, engine, speak));
+    const row = element("div", "", "cards");
+    row.append(...cards);
+    node.append(whole, row);
+    link(whole, cards);
+    return node;
+  }
+
+  // Each line is read on its own: a scan puts every text it finds on a line of its own.
   let keeping: ReturnType<typeof setTimeout> | undefined;
   function read(japanese: string) {
-    const words = engine.split(japanese).filter((w) => w.pos !== "記号");
+    const lines = japanese
+      .split("\n")
+      .map((line) => line.trim())
+      .map((line) => ({ line, words: engine.split(line).filter((w) => w.pos !== "記号") }))
+      .filter(({ words }) => words.length > 0);
+    // A text is kept once typing pauses, so half-typed words are not.
     clearTimeout(keeping);
     const text = japanese.trim();
-    if (recent && words.length > 0) keeping = setTimeout(() => recent.keep(text), 1000);
-    const translated = translation?.(words.length > 0 ? text : "");
-    const shown = words.length > 0 ? [sentence(japanese, words, { translation: translated, speak, furiganaToggle })] : [];
-    whole.replaceChildren(...shown);
-    const kinds = wordClasses(words);
-    const cards = words.map((w, i) => expandable(card(w, engine.lookup(w), kinds[i]!, speak, saved), w, engine, speak));
-    results.replaceChildren(...cards);
-    link(whole, cards);
+    if (recent && lines.length > 0) keeping = setTimeout(() => recent.keep(text), 1000);
+    translations.slice(lines.length).forEach((translation) => translation(""));
+    results.replaceChildren(...lines.map(({ line, words }, i) => passage(line, words, i, lines.length)));
   }
 
   // English or Turkish is turned into Japanese once typing pauses; an answer for older text is dropped.

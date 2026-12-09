@@ -110,6 +110,46 @@ describe("the app screen", () => {
   });
 });
 
+describe("texts on separate lines", () => {
+  const passages = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".passage")];
+
+  test("each get their own sentence and row of cards, numbered", async () => {
+    const app = await open();
+    app.type("食べ物 猫\n\n犬");
+    const [first, second] = passages(app.root);
+    expect(passages(app.root)).toHaveLength(2);
+    expect(first!.querySelector(".number")!.textContent).toBe("1");
+    expect(first!.querySelectorAll(".cards article")).toHaveLength(2);
+    expect(second!.querySelector(".number")!.textContent).toBe("2");
+    expect(second!.querySelector(".sentence .original")!.textContent).toBe("犬");
+    expect(second!.querySelectorAll(".cards article")).toHaveLength(1);
+  });
+
+  test("are not numbered when there is only one", async () => {
+    const app = await open();
+    app.type("猫");
+    expect(passages(app.root)).toHaveLength(1);
+    expect(app.root.querySelector(".number")).toBeNull();
+  });
+
+  test("link each sentence to its own cards", async () => {
+    const app = await open();
+    app.type("猫\n犬");
+    const [first, second] = passages(app.root);
+    second!.querySelector<HTMLElement>(".original .w")!.click();
+    expect(second!.querySelector("article")!.classList.contains("flash")).toBe(true);
+    expect(first!.querySelector("article")!.classList.contains("flash")).toBe(false);
+  });
+
+  test("share one furigana switch", async () => {
+    const app = await open();
+    app.type("猫\n犬");
+    const toggles = () => [...app.root.querySelectorAll("button")].filter((b) => b.textContent === "Furigana");
+    toggles()[1]!.click();
+    expect(toggles().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
+  });
+});
+
 describe("the whole sentence", () => {
   test("is shown with its romaji above the word cards", async () => {
     const app = await open();
@@ -808,6 +848,19 @@ describe("reviewing saved words", () => {
     app.press("Show answer");
     app.root.querySelector<HTMLButtonElement>(".review button.listen")!.click();
     expect(speak).toHaveBeenCalledWith("ネコ");
+  });
+});
+
+describe("the translation of each line", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  test("is asked for and shown separately", async () => {
+    const app = await open(undefined, async (text) => `en:${text}`);
+    app.type("猫\n犬");
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = [...app.root.querySelectorAll(".passage .translation")].map((t) => t.textContent);
+    expect(shown).toEqual(["en:猫", "en:犬"]);
   });
 });
 
