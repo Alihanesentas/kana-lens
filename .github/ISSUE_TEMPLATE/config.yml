@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Wrong meaning in the dictionary
+    url: https://www.edrdg.org/wwwjdic/jmdict_corr.html
+    about: Meanings come from JMdict. Errors in its entries are best reported there.

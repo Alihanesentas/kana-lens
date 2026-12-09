@@ -1,6 +1,8 @@
 {
   "name": "kana-lens",
+  "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +12,7 @@
     "dictionary": "node scripts/build-dictionary.mjs",
     "strokes": "node scripts/build-strokes.mjs",
     "model": "node scripts/download-model.mjs",
-    "android": "npm run build && rm -rf dist/models dist/ocr && cap sync android"
+    "android": "npm run build && rm -rf dist/models dist/ocr dist/assets/ort-wasm* && cap sync android"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

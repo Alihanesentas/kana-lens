@@ -1,0 +1,16 @@
+name: Idea
+description: Something the app could do
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The thing you are trying to do while reading or studying, and what gets in the way now.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: Optional. Your idea for it, or how another app does it.

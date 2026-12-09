@@ -1,0 +1,37 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what did you get instead?
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Japanese text
+      description: If the problem is with a word, a reading or a translation, paste the text here.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Android app
+        - Browser
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and version
+      description: Phone model and Android version, or browser and operating system. The app version is on the release you installed.
+      placeholder: Pixel 8, Android 15, kana-lens 0.1.0
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Optional. Drag an image here.

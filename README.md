@@ -4,7 +4,11 @@ Reads Japanese text, typed or scanned with the camera. The text is shown with fu
 
 Words can be saved, reviewed as flashcards and exported to Anki. Recent texts and saved words stay on the device. A kana chart is there for learning the two alphabets.
 
-Still in development: the Android app has not been tried on a phone yet. See [PLAN.md](PLAN.md).
+Still in development. See [PLAN.md](PLAN.md).
+
+## Download
+
+The Android app is on the [releases page](https://github.com/Alihanesentas/kana-lens/releases/latest). Download the `.apk` file on the phone and open it; Android asks once to allow installing apps from the browser or file manager. It needs Android 7 or newer.
 
 ## Setup
 
@@ -21,6 +25,14 @@ The listen buttons use the system's Japanese voice. For a far more natural voice
 ## Android
 
 `npm run android` copies the app into `android/`; open that folder in Android Studio to run it. On the phone, Google ML Kit reads photos and translates.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bugs and ideas go in the [issues](https://github.com/Alihanesentas/kana-lens/issues).
+
+## Licence
+
+The code is released under the [GNU General Public License v3.0](LICENSE) or any later version. The dictionary and stroke order data keep their own licences, below.
 
 ## Dictionary
 
