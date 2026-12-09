@@ -185,6 +185,7 @@ export function scanner(source: Source, fill: (text: string) => void, show: (i: 
   // Raised by every open and close, so a camera that starts late is let go.
   let session = 0;
   let open = false;
+  let paused = false;
   // The texts now on the page, and those of the last reading.
   let shown = "";
   let last = "";
@@ -229,6 +230,7 @@ export function scanner(source: Source, fill: (text: string) => void, show: (i: 
     start.hidden = true;
     viewfinder.hidden = false;
     if (source.fixed) makeRoom(true);
+    paused = false;
     pause.textContent = "Pause";
     pause.disabled = true;
     message.textContent = "";
@@ -247,13 +249,10 @@ export function scanner(source: Source, fill: (text: string) => void, show: (i: 
 
   // A paused viewfinder keeps its picture and boxes, to look at them in peace.
   function togglePause() {
-    if (pause.textContent === "Pause") {
-      pause.textContent = "Resume";
-      source.pause();
-    } else {
-      pause.textContent = "Pause";
-      source.resume();
-    }
+    paused = !paused;
+    pause.textContent = paused ? "Resume" : "Pause";
+    if (paused) source.pause();
+    else source.resume();
   }
 
   const start = action("Scan with camera", () => void begin(), "primary");

@@ -14,17 +14,18 @@ import { loadWordSplitter } from "./words";
 import "./style.css";
 
 // On Android, ML Kit does the reading and translating; the browser uses the models we serve.
-const translate = isNative()
+const native = isNative();
+const translate = native
   ? translateWithMlKit()
   : workerTranslator(() => new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module" }));
 // On Android the phone shows and reads the camera itself; the browser reads its pictures with Tesseract.
-const live = isNative() ? nativeSource(LiveText) : undefined;
-const readPhoto = isNative() ? undefined : readWithTesseract;
+const live = native ? nativeSource(LiveText) : undefined;
+const readPhoto = native ? undefined : readWithTesseract;
 // Only ML Kit can turn English and Turkish into Japanese; the browser has no model small enough.
-const toJapanese = isNative()
+const toJapanese = native
   ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
   : undefined;
-const toEnglish = isNative() ? translateWithMlKit(Language.Turkish, Language.English) : undefined;
+const toEnglish = native ? translateWithMlKit(Language.Turkish, Language.English) : undefined;
 
 // The voice that comes with the app speaks everywhere. In the browser VOICEVOX speaks instead
 // when it runs on this computer, as it sounds more natural still.
@@ -48,7 +49,7 @@ const bundled = bundledVoice({
     setTimeout(() => note(""), 4000);
   },
 });
-const voicevox = isNative() ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
+const voicevox = native ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
 let speakWithVoicevox: Speak | undefined;
 voicevox.then((voice) => {
   if (!voice) return;
