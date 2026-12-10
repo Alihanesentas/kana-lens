@@ -12,7 +12,7 @@ const model = loadOnce(async () => {
       return new Float32Array(await response.arrayBuffer());
     }),
   ]);
-  const session = await ort.InferenceSession.create(`${location.origin}/voice/kokoro.onnx`);
+  const session = await ort.InferenceSession.create(`${location.origin}/voice/kokoro-uint8.onnx`);
   return { ort, styles, session };
 });
 

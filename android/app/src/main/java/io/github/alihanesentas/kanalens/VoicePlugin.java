@@ -44,7 +44,7 @@ import org.json.JSONException;
 public class VoicePlugin extends Plugin {
 
     private static final String TAG = "Voice";
-    private static final String MODEL = "public/voice/kokoro.onnx";
+    private static final String MODEL = "public/voice/kokoro-uint8.onnx";
     private static final String STYLES = "public/voice/jf_gongitsune.bin";
     private static final int STYLE = 256;
 
@@ -86,6 +86,9 @@ public class VoicePlugin extends Plugin {
     // for each installed version of the app.
     private File unpacked(String asset) throws IOException {
         File file = new File(getContext().getFilesDir(), new File(asset).getName());
+        // The copies of models the app had before.
+        File[] kept = getContext().getFilesDir().listFiles((dir, name) -> name.endsWith(".onnx") || name.endsWith(".onnx.version"));
+        if (kept != null) for (File old : kept) if (!old.getName().startsWith(file.getName())) old.delete();
         File stamp = new File(file.getPath() + ".version");
         String version;
         try {
