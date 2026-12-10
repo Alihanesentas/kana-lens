@@ -30,6 +30,37 @@ describe("the translator", () => {
     await expect(translate("猫")).rejects.toThrow("offline");
     expect(await translate("猫")).toBe("en:猫");
   });
+
+  test("remembers the sentences it translated, so a sign seen again is not translated again", async () => {
+    const model = vi.fn(echo);
+    const translate = createTranslator(async () => model);
+    await translate("猫です。犬です。");
+    expect(await translate("犬です。鳥です。")).toBe("en:犬です。 en:鳥です。");
+    expect(model.mock.calls).toEqual([["猫です。"], ["犬です。"], ["鳥です。"]]);
+  });
+
+  test("translates a sentence asked for twice at the same time only once", async () => {
+    const model = vi.fn(echo);
+    const translate = createTranslator(async () => model);
+    expect(await Promise.all([translate("猫"), translate("猫")])).toEqual(["en:猫", "en:猫"]);
+    expect(model).toHaveBeenCalledTimes(1);
+  });
+
+  test("does not remember a failed translation", async () => {
+    const model = vi.fn(echo).mockRejectedValueOnce(new Error("busy"));
+    const translate = createTranslator(async () => model);
+    await expect(translate("猫")).rejects.toThrow("busy");
+    expect(await translate("猫")).toBe("en:猫");
+  });
+
+  test("forgets the oldest sentences once it holds many", async () => {
+    const model = vi.fn(echo);
+    const translate = createTranslator(async () => model);
+    for (let i = 0; i <= 500; i++) await translate(`猫${i}`);
+    await translate("猫0");
+    await translate("猫500");
+    expect(model).toHaveBeenCalledTimes(502);
+  });
 });
 
 describe("the translator in a worker", () => {

@@ -9,6 +9,9 @@ export type WorkerLike = {
   onerror: ((event: ErrorEvent) => void) | null;
 };
 
+// How many translated sentences are kept.
+const REMEMBERED = 500;
+
 // The model is made for single sentences and may drop the rest of a longer text.
 const sentences = (text: string) => text.match(/[^。！？!?\n]+[。！？!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
 
@@ -16,10 +19,27 @@ const sentences = (text: string) => text.match(/[^。！？!?\n]+[。！？!?]*/
 // as given numbers or English the model makes things up.
 export function createTranslator(load: () => Promise<Translate>, needed = hasJapanese): Translate {
   const model = loadOnce(load);
+  // The sentences translated so far, the oldest first. The live camera shows the same signs again
+  // and again, and a line typed on keeps its first sentences; these need no second translation.
+  const known = new Map<string, Promise<string>>();
+
+  function translated(sentence: string, translate: Translate) {
+    let result = known.get(sentence);
+    if (result) {
+      known.delete(sentence);
+    } else {
+      result = translate(sentence);
+      result.catch(() => known.get(sentence) === result && known.delete(sentence));
+    }
+    known.set(sentence, result);
+    if (known.size > REMEMBERED) known.delete(known.keys().next().value!);
+    return result;
+  }
+
   return async (text) => {
     const translate = await model();
     const results: string[] = [];
-    for (const sentence of sentences(text)) results.push(needed(sentence) ? await translate(sentence) : sentence);
+    for (const sentence of sentences(text)) results.push(needed(sentence) ? await translated(sentence, translate) : sentence);
     return results.join(" ");
   };
 }
