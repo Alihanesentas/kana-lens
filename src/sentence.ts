@@ -87,7 +87,11 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   return node;
 }
 
+// The translators that have answered once: their model is loaded, so they are quick from now on.
+const answered = new WeakSet<Translate>();
+
 // Translates once typing pauses; an answer for older text lands in a discarded element.
+// A translation already known is shown at once.
 export function translator(translate: Translate): (text: string) => HTMLElement {
   let last = "";
   let node = element("p");
@@ -96,11 +100,14 @@ export function translator(translate: Translate): (text: string) => HTMLElement 
     if (text === last) return node;
     last = text;
     clearTimeout(timer);
-    const target = (node = element("p", "Translating… (the first one takes longer)", "translation"));
-    if (text) {
+    const ready = text ? translate.known?.(text) : undefined;
+    const waiting = answered.has(translate) ? "Translating…" : "Translating… (the first one takes longer)";
+    const target = (node = element("p", ready ?? waiting, "translation"));
+    if (text && ready === undefined) {
       timer = setTimeout(async () => {
         try {
           target.textContent = await translate(text);
+          answered.add(translate);
         } catch (error) {
           console.error(error);
           target.textContent = "Translation not available.";

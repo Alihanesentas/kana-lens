@@ -1,7 +1,10 @@
 import { loadOnce } from "./load-once";
 import { hasJapanese } from "./script";
 
-export type Translate = (text: string) => Promise<string>;
+export type Translate = ((text: string) => Promise<string>) & {
+  // The translation, when every sentence of the text was translated before; it can be shown without waiting.
+  known?: (text: string) => string | undefined;
+};
 
 export type WorkerLike = {
   postMessage: (message: { id: number; text: string }) => void;
@@ -21,27 +24,43 @@ export function createTranslator(load: () => Promise<Translate>, needed = hasJap
   const model = loadOnce(load);
   // The sentences translated so far, the oldest first. The live camera shows the same signs again
   // and again, and a line typed on keeps its first sentences; these need no second translation.
-  const known = new Map<string, Promise<string>>();
+  // `answer` is set once the translation has come.
+  type Known = { result: Promise<string>; answer?: string };
+  const known = new Map<string, Known>();
 
   function translated(sentence: string, translate: Translate) {
-    let result = known.get(sentence);
-    if (result) {
+    let entry = known.get(sentence);
+    if (entry) {
       known.delete(sentence);
     } else {
-      result = translate(sentence);
-      result.catch(() => known.get(sentence) === result && known.delete(sentence));
+      const made: Known = { result: translate(sentence) };
+      made.result.then(
+        (answer) => void (made.answer = answer),
+        () => known.get(sentence) === made && known.delete(sentence),
+      );
+      entry = made;
     }
-    known.set(sentence, result);
+    known.set(sentence, entry);
     if (known.size > REMEMBERED) known.delete(known.keys().next().value!);
-    return result;
+    return entry.result;
   }
 
-  return async (text) => {
-    const translate = await model();
+  const translate: Translate = async (text) => {
+    const translateOne = await model();
     const results: string[] = [];
-    for (const sentence of sentences(text)) results.push(needed(sentence) ? await translated(sentence, translate) : sentence);
+    for (const sentence of sentences(text)) results.push(needed(sentence) ? await translated(sentence, translateOne) : sentence);
     return results.join(" ");
   };
+  translate.known = (text) => {
+    const results: string[] = [];
+    for (const sentence of sentences(text)) {
+      const answer = needed(sentence) ? known.get(sentence)?.answer : sentence;
+      if (answer === undefined) return undefined;
+      results.push(answer);
+    }
+    return results.join(" ");
+  };
+  return translate;
 }
 
 // The model runs in a worker, so that typing and the cards never freeze.

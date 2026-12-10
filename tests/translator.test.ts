@@ -53,6 +53,20 @@ describe("the translator", () => {
     expect(await translate("猫")).toBe("en:猫");
   });
 
+  test("tells at once the translation of a text whose sentences it already translated", async () => {
+    let answer = (_: string) => {};
+    const model = vi.fn(echo).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const translate = createTranslator(async () => model);
+    const first = translate("猫です。");
+    await vi.waitFor(() => expect(model).toHaveBeenCalled());
+    expect(translate.known!("猫です。")).toBeUndefined();
+    answer("A cat.");
+    await first;
+    await translate("犬です。");
+    expect(translate.known!("猫です。犬です。")).toBe("A cat. en:犬です。");
+    expect(translate.known!("猫です。鳥です。")).toBeUndefined();
+  });
+
   test("forgets the oldest sentences once it holds many", async () => {
     const model = vi.fn(echo);
     const translate = createTranslator(async () => model);

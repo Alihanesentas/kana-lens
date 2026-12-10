@@ -1030,6 +1030,25 @@ describe("the translation", () => {
     expect(translate).toHaveBeenCalledTimes(1);
   });
 
+  test("says the first one takes longer only until the model has answered", async () => {
+    const app = await open(undefined, async () => "x");
+    app.type("猫");
+    expect(shown(app.root)).toBe("Translating… (the first one takes longer)");
+    await pause();
+    app.type("犬");
+    expect(shown(app.root)).toBe("Translating…");
+  });
+
+  test("shows a translation it already knows at once", async () => {
+    const translate = Object.assign(vi.fn(async () => "x"), { known: (text: string) => (text === "猫" ? "A cat." : undefined) });
+    const app = await open(undefined, translate);
+    app.type("猫");
+    expect(shown(app.root)).toBe("A cat.");
+    await pause();
+    expect(shown(app.root)).toBe("A cat.");
+    expect(translate).not.toHaveBeenCalled();
+  });
+
   test("is not requested for empty text", async () => {
     const translate = vi.fn(async () => "x");
     const app = await open(undefined, translate);
