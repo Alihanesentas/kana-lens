@@ -60,8 +60,16 @@ public class VoicePlugin extends Plugin {
         }
     }
 
-    // One word at a time: the model uses all cores for each.
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    // One word at a time: the model uses all cores for each. Its threads, which the runtime makes
+    // from this one, run a little below the rest of the app, so translating and the screen come
+    // first while words are made ahead. Not at background priority: Android then keeps a thread on
+    // the slow cores.
+    private static final int PRIORITY = 5;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor((task) ->
+        new Thread(() -> {
+            android.os.Process.setThreadPriority(PRIORITY);
+            task.run();
+        }, "Voice"));
     private Future<Model> model;
 
     @Override
