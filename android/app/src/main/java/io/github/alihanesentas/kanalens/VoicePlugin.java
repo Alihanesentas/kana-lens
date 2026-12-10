@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -116,26 +118,77 @@ public class VoicePlugin extends Plugin {
         }
     }
 
+    // The word being made, so that it can be stopped.
+    private static final class Making {
+        final int id;
+        final OrtSession.RunOptions options;
+
+        Making(int id, OrtSession.RunOptions options) {
+            this.id = id;
+            this.options = options;
+        }
+    }
+
+    private volatile Making making;
+    // Words asked to stop that may not have started yet.
+    private final Set<Integer> stopped = ConcurrentHashMap.newKeySet();
+
     @PluginMethod
     public void say(PluginCall call) {
         JSArray given = call.getArray("parts");
-        if (given == null) {
-            call.reject("The parts to say are needed");
+        Integer id = call.getInt("id");
+        if (given == null || id == null) {
+            call.reject("The parts to say and their id are needed");
             return;
         }
         worker.execute(() -> {
-            try {
+            try (OrtSession.RunOptions options = new OrtSession.RunOptions()) {
+                making = new Making(id, options);
+                if (stopped.contains(id)) throw new Stopped();
                 long start = SystemClock.elapsedRealtime();
-                float[] samples = say(model.get(), parts(given));
+                float[] samples = say(model.get(), parts(given), options, () -> stopped.contains(id));
                 JSObject result = new JSObject();
                 result.put("samples", base64(samples));
                 call.resolve(result);
                 if (samples.length > 0) Log.d(TAG, "Said " + given.length() + " parts in " + (SystemClock.elapsedRealtime() - start) + " ms");
             } catch (Exception error) {
-                Log.w(TAG, "Could not speak", error);
-                call.reject("The voice could not speak", error);
+                if (stopped.contains(id)) {
+                    call.reject("Stopped");
+                } else {
+                    Log.w(TAG, "Could not speak", error);
+                    call.reject("The voice could not speak", error);
+                }
+            } finally {
+                making = null;
+                stopped.remove(id);
             }
         });
+    }
+
+    // Stops a word made ahead, as another was asked for.
+    @PluginMethod
+    public void stop(PluginCall call) {
+        Integer id = call.getInt("id");
+        if (id == null) {
+            call.reject("The id of the word to stop is needed");
+            return;
+        }
+        stopped.add(id);
+        Making now = making;
+        if (now != null && now.id == id) {
+            try {
+                now.options.setTerminate(true);
+            } catch (OrtException error) {
+                Log.w(TAG, "Could not stop the word", error);
+            }
+        }
+        call.resolve();
+    }
+
+    private static final class Stopped extends Exception {}
+
+    private interface Check {
+        boolean stopped();
     }
 
     private static List<long[]> parts(JSONArray given) throws JSONException {
@@ -149,10 +202,11 @@ public class VoicePlugin extends Plugin {
         return parts;
     }
 
-    private static float[] say(Model model, List<long[]> parts) throws OrtException {
+    private static float[] say(Model model, List<long[]> parts, OrtSession.RunOptions options, Check check) throws OrtException, Stopped {
         List<float[]> said = new ArrayList<>();
         int length = 0;
         for (long[] ids : parts) {
+            if (check.stopped()) throw new Stopped();
             // The voice has a style for each length of text.
             int at = Math.min(ids.length - 2, model.styles.length / STYLE - 1) * STYLE;
             float[] style = new float[STYLE];
@@ -166,7 +220,7 @@ public class VoicePlugin extends Plugin {
                 inputs.put("input_ids", input);
                 inputs.put("style", styled);
                 inputs.put("speed", speed);
-                try (OrtSession.Result result = model.session.run(inputs)) {
+                try (OrtSession.Result result = model.session.run(inputs, options)) {
                     FloatBuffer wave = ((OnnxTensor) result.get("waveform").get()).getFloatBuffer();
                     float[] samples = new float[wave.remaining()];
                     wave.get(samples);

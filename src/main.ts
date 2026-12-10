@@ -69,6 +69,7 @@ voicevox.then((voice) => {
   document.body.append(credit);
 });
 const speak: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? bundled)(text));
+speak.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? bundled).prepare?.(texts));
 
 // Loads the model while the page opens, so the first sentence does not wait for it.
 translate("猫").catch(console.error);

@@ -15,15 +15,24 @@ type Options = {
 };
 
 export function bundledVoice({ load, player, loading, failed, keep }: Options): Speak {
+  let loaded = false;
   const ready = loadOnce(async () => {
-    loading?.(true);
-    try {
-      return await load();
-    } finally {
-      loading?.(false);
-    }
+    const synthesize = await load();
+    loaded = true;
+    return synthesize;
   });
-  return rememberedSpeech(async (text) => (await ready())(text), player, (_, error) => failed?.(error), keep);
+  const speech = rememberedSpeech(async (text, signal) => (await ready())(text, signal), player, (_, error) => failed?.(error), keep);
+  // Loading is shown only to someone waiting to hear a word, not while words are made ahead.
+  const speak: Speak = (text) => {
+    if (!loaded) {
+      loading?.(true);
+      const done = () => loading?.(false);
+      ready().then(done, done);
+    }
+    speech(text);
+  };
+  speak.prepare = speech.prepare;
+  return speak;
 }
 
 // The model's numbers for the sounds of Japanese, from its tokenizer.json. 0 marks the start and the
@@ -76,8 +85,9 @@ export function wav(samples: Float32Array, rate: number): Blob {
 }
 
 // Runs the model on the numbers of each part of a text and gives back the sound of all of them.
-// The worker it runs in (voice-worker.ts) loads the model on its first call.
-export type RunModel = (parts: number[][]) => Promise<Float32Array>;
+// The worker it runs in (voice-worker.ts) loads the model on its first call. The signal, where
+// the runtime can stop, stops a word made ahead.
+export type RunModel = (parts: number[][], signal?: AbortSignal) => Promise<Float32Array>;
 
 const RATE = 24000;
 
@@ -85,9 +95,9 @@ const RATE = 24000;
 // runs in the worker: in the page, making a word took seconds in which the page froze.
 export async function loadKokoro(splitter: () => Promise<(text: string) => Spoken[]>, run: RunModel): Promise<Synthesize> {
   const [split] = await Promise.all([splitter(), run([])]);
-  return async (text) => {
+  return async (text, signal) => {
     const sounds = sentenceSounds(split(text));
     if (!sounds) throw new Error(`Nothing to say in "${text}"`);
-    return wav(await run(parts(sounds).map(soundIds)), RATE);
+    return wav(await run(parts(sounds).map(soundIds), signal), RATE);
   };
 }

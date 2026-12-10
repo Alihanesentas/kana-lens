@@ -156,8 +156,19 @@ export async function startApp(
     clearTimeout(keeping);
     const text = japanese.trim();
     if (recent && lines.length > 0) keeping = setTimeout(() => recent.keep(text), 1000);
+    clearTimeout(preparing);
+    if (speak?.prepare && lines.length > 0) preparing = setTimeout(() => speak.prepare?.(toSay(lines.flatMap((l) => l.words))), 1000);
     translations.slice(lines.length).forEach((translation) => translation(""));
     results.replaceChildren(...lines.map(({ line, words }, i) => passage(line, words, i, lines.length)));
+  }
+  let preparing: ReturnType<typeof setTimeout> | undefined;
+
+  // The words of the cards as their listen buttons say them, once each. Particles and endings
+  // come last: they are listened to least.
+  function toSay(words: Word[]): string[] {
+    const small = (w: Word) => w.pos === "助詞" || w.pos === "助動詞";
+    const said = [...words.filter((w) => !small(w)), ...words.filter(small)].map((w) => w.spoken ?? w.surface);
+    return [...new Set(said)];
   }
 
   // English or Turkish is turned into Japanese once typing pauses; an answer for older text is dropped.

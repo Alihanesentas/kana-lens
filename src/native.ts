@@ -38,15 +38,27 @@ export function androidFiles(plugin: FilePlugin): SaveFile {
   };
 }
 
-type VoicePlugin = { say: (request: { parts: number[][] }) => Promise<{ samples: string }> };
+type VoicePlugin = {
+  say: (request: { parts: number[][]; id: number }) => Promise<{ samples: string }>;
+  stop: (request: { id: number }) => Promise<void>;
+};
 
 // VoicePlugin.java runs the voice's model with the phone's own ONNX runtime, on all of its cores:
 // several times faster than in the page. The samples come back as the bytes of 32-bit floats, in base64.
+// Each word has an id, so a word made ahead can be stopped when another is asked for.
 export function phoneVoice(plugin: VoicePlugin): RunModel {
-  return async (parts) => {
-    const { samples } = await plugin.say({ parts });
-    const bytes = Uint8Array.from(atob(samples), (c) => c.charCodeAt(0));
-    return new Float32Array(bytes.buffer);
+  let nextId = 0;
+  return async (parts, signal) => {
+    const id = nextId++;
+    const stop = () => void plugin.stop({ id }).catch(console.error);
+    signal?.addEventListener("abort", stop);
+    try {
+      const { samples } = await plugin.say({ parts, id });
+      const bytes = Uint8Array.from(atob(samples), (c) => c.charCodeAt(0));
+      return new Float32Array(bytes.buffer);
+    } finally {
+      signal?.removeEventListener("abort", stop);
+    }
   };
 }
 

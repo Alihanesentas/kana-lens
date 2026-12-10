@@ -572,6 +572,42 @@ describe("furigana and the script mix", () => {
   });
 });
 
+describe("words made ahead", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const withVoice = async () => {
+    const speak = Object.assign(vi.fn(), { prepare: vi.fn() });
+    const app = await open(undefined, undefined, undefined, undefined, speak);
+    return { ...app, speak };
+  };
+
+  test("are the words of the text once typing pauses, those with a meaning of their own first", async () => {
+    const app = await withVoice();
+    app.type("食べ物 た 猫 。");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.speak.prepare).toHaveBeenCalledExactlyOnceWith(["食べ物", "猫", "た"]);
+  });
+
+  test("are not the words of half-typed text", async () => {
+    const app = await withVoice();
+    app.type("食");
+    await vi.advanceTimersByTimeAsync(200);
+    app.type("食べ物");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.speak.prepare).toHaveBeenCalledExactlyOnceWith(["食べ物"]);
+  });
+
+  test("are the words as they are said", async () => {
+    const speak = Object.assign(vi.fn(), { prepare: vi.fn() });
+    const said = { ...word("は", "助詞"), reading: "ハ", spoken: "ワ" };
+    const app = await open(async () => ({ split: () => [said], lookup: () => [] }), undefined, undefined, undefined, speak);
+    app.type("は");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(speak.prepare).toHaveBeenCalledWith(["ワ"]);
+  });
+});
+
 describe("recent texts", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
