@@ -48,7 +48,7 @@ flowchart LR
     ocr --> split["Word splitter<br/>kuromoji"]
     split --> words["Words and phrases<br/>readings, roles, grammar"]
     words --> dict["Dictionaries<br/>JMdict · KANJIDIC2 · KanjiVG"]
-    split --> out["Translation into English<br/>ML Kit · opus-mt"]
+    split --> out["Translation into English<br/>ML Kit · FuguMT"]
     dict --> cards["Sentence and word cards"]
     out --> cards
 ```
@@ -69,7 +69,7 @@ You need Node.js 22 or newer.
 npm install
 npm run dictionary   # JMdict and KANJIDIC2
 npm run strokes      # KanjiVG stroke order
-npm run model        # translation model (about 115 MB) and photo reader, for the browser
+npm run model        # translation model (about 145 MB) and photo reader, for the browser
 npm run voice        # the Japanese voice (about 93 MB)
 npm run dev          # opens the app in the browser
 npm test
@@ -87,14 +87,14 @@ Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBU
 
 The code is released under the [GNU General Public License v3.0](LICENSE) or any later version: you may use, change and share it, and anything you share that is built on it must stay open under the same terms.
 
-The data and libraries it uses keep their own licences:
+The data and libraries it uses keep their own licences. The app thanks the people behind them at the bottom of its page.
 
 | What | Used for | Licence |
 | --- | --- | --- |
 | [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), Electronic Dictionary Research and Development Group, as JSON by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Word meanings, kanji details | [EDRDG licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) |
 | [KanjiVG](https://kanjivg.tagaini.net), Ulrich Apel | Stroke order | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) with [mecab-ipadic](https://taku910.github.io/mecab/) | Word splitter and its dictionary | Apache-2.0; IPADIC under its own licence, see kuromoji's [NOTICE](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md) |
-| [opus-mt-ja-en](https://huggingface.co/Helsinki-NLP/opus-mt-ja-en), Helsinki-NLP, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | Apache-2.0 |
+| [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) by staka, as [ONNX](https://huggingface.co/Kadonox/fugumt-ja-en-onnx) by Kadonox, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | CC BY-SA 4.0; Transformers.js Apache-2.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
 | [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) | Reading the camera and translating on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX Apache-2.0 |
 | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) as [8-bit ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) with the jf_gongitsune voice, run by [ONNX Runtime Web](https://onnxruntime.ai); its Japanese sounds follow [misaki](https://github.com/hexgrad/misaki) | The Japanese voice | Apache-2.0; misaki MIT; ONNX Runtime MIT |

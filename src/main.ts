@@ -1,5 +1,6 @@
 import { startApp } from "./app";
 import { createDictionary, type Entry } from "./dictionary";
+import { credits } from "./credits";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
@@ -38,6 +39,8 @@ voiceNote.className = "notice";
 voiceNote.setAttribute("role", "status");
 voiceNote.hidden = true;
 document.body.append(voiceNote);
+const thanks = credits();
+document.body.append(thanks);
 const note = (text: string) => {
   voiceNote.textContent = text;
   voiceNote.hidden = !text;
@@ -66,7 +69,7 @@ voicevox.then((voice) => {
   const credit = document.createElement("p");
   credit.className = "credit";
   credit.textContent = `Voice: VOICEVOX:${voice.name}`;
-  document.body.append(credit);
+  thanks.prepend(credit);
 });
 const speak: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? bundled)(text));
 speak.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? bundled).prepare?.(texts));

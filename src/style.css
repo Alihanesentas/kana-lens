@@ -397,4 +397,9 @@ svg.strokes { display: block; width: 100%; height: 100%; }
 .notice p { flex: 1 1 100%; margin: 0; }
 .toast { flex-wrap: nowrap; z-index: 2; }
 .toast p { flex: 1; margin: 0; }
-.credit { margin-top: 2rem; color: var(--muted); font-size: 0.75rem; text-align: center; }
+.credits { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.75rem; }
+.credits h2 { margin: 0 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+.credits p { margin: 0 0 0.5rem; }
+.credits ul { margin: 0; padding: 0; list-style: none; }
+.credits li { margin: 0.125rem 0; }
+.credits a { color: var(--ink); }

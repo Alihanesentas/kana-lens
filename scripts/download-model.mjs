@@ -1,11 +1,12 @@
 // Downloads the translation model into public/models, so the app serves it itself.
-import { copyFileSync, createWriteStream, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { gunzipSync } from "node:zlib";
 
-const MODEL = "Xenova/opus-mt-ja-en";
+// FuguMT by staka, made ready for Transformers.js by Kadonox. CC BY-SA 4.0.
+const MODEL = "Kadonox/fugumt-ja-en-onnx";
 const FILES = [
   "config.json",
   "generation_config.json",
@@ -26,6 +27,8 @@ for (const file of FILES) {
   await pipeline(Readable.fromWeb(response.body), createWriteStream(`${target}.part`));
   renameSync(`${target}.part`, target);
 }
+// The model used before, opus-mt, translated less well and is no longer read.
+rmSync("public/models/Xenova", { recursive: true, force: true });
 console.log("The translation model is ready.");
 
 // The photo reader's files, also served by the app: its own server is far faster than a CDN.

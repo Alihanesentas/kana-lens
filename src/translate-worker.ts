@@ -13,7 +13,7 @@ env.backends.onnx.wasm!.wasmPaths = { mjs: runtimeCode, wasm: runtimeBinary };
 
 const translate = createTranslator(async () => {
   console.info("Translation: loading the model");
-  const model = await pipeline("translation", "Xenova/opus-mt-ja-en", { dtype: "q8" });
+  const model = await pipeline("translation", "Kadonox/fugumt-ja-en-onnx", { dtype: "q8" });
   console.info("Translation: model loaded");
   return async (text) => ((await model(text, { no_repeat_ngram_size: 3 } as Record<string, unknown>)) as { translation_text: string }[])[0].translation_text;
 });
