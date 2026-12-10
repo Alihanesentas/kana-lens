@@ -1,6 +1,5 @@
 // The Android app reads and translates with Google ML Kit, on the phone itself.
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import { Language, Translation } from "@capacitor-mlkit/translation";
 import type { SaveFile } from "./files";
 import type { LiveText as LiveTextPlugin } from "./scanner";
 import { createTranslator, type Translate } from "./translator";
@@ -10,8 +9,12 @@ type Translator = {
   translate: (options: { text: string; sourceLanguage: Language; targetLanguage: Language }) => Promise<{ text: string }>;
 };
 
+// The languages as ML Kit names them.
+export const Language = { Japanese: "ja", English: "en", Turkish: "tr" } as const;
+export type Language = (typeof Language)[keyof typeof Language];
+
 // English is built into ML Kit; any other language is downloaded the first time.
-export function nativeTranslator(translation: Translator, from = Language.Japanese, to = Language.English): Translate {
+export function nativeTranslator(translation: Translator, from: Language = Language.Japanese, to: Language = Language.English): Translate {
   const models = [from, to].filter((language) => language !== Language.English);
   // Going out of Japanese, only the Japanese sentences need translating; going into it, all of them do.
   const needed = from === Language.Japanese ? undefined : () => true;
@@ -35,8 +38,9 @@ export function androidFiles(plugin: FilePlugin): SaveFile {
 }
 
 export const LiveText = registerPlugin<LiveTextPlugin>("LiveText");
+// TranslatePlugin.java, which keeps a translator open for each pair of languages.
+const Translation = registerPlugin<Translator>("Translate");
 export const saveWithAndroid = androidFiles(registerPlugin<FilePlugin>("SaveFile"));
 
 export const isNative = () => Capacitor.isNativePlatform();
 export const translateWithMlKit = (from?: Language, to?: Language) => nativeTranslator(Translation, from, to);
-export { Language };

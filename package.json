@@ -25,7 +25,6 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "@capacitor-mlkit/translation": "^8.2.2",
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@huggingface/transformers": "^4.3.2",
