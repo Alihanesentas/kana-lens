@@ -35,7 +35,9 @@ async function scanning(fake = fakeLive()) {
   press("Scan with camera");
   await new Promise((resolve) => setTimeout(resolve));
   const text = () => root.querySelector("textarea")!.value;
-  return { root, press, text, ...fake };
+  // A text is shown once two readings found it.
+  const see = (blocks: unknown[]) => [1, 2].forEach(() => fake.send("texts", { blocks }));
+  return { root, press, text, see, ...fake };
 }
 
 const block = (text: string, left: number) => ({ text, left, top: 10, right: left + 50, bottom: 30 });
@@ -56,7 +58,7 @@ describe("the phone's live camera", () => {
 
   test("marks only the Japanese texts it reads, in order", async () => {
     const app = await scanning();
-    app.send("texts", { blocks: [block("猫", 0), block("EXIT", 100), block("犬", 200)] });
+    app.see([block("猫", 0), block("EXIT", 100), block("犬", 200)]);
     expect(app.text()).toBe("猫\n犬");
     expect(app.live.mark).toHaveBeenLastCalledWith({
       boxes: [
@@ -72,7 +74,7 @@ describe("the phone's live camera", () => {
   test("boxes only the Japanese words of a block that mixes in English", async () => {
     const app = await scanning();
     const exit = { ...block("出口\nEXIT", 0), bottom: 80, words: [word("出口", 0, 10, 40, 30), word("EXIT", 0, 50, 60, 80)] };
-    app.send("texts", { blocks: [exit] });
+    app.see([exit]);
     expect(app.text()).toBe("出口");
     expect(app.live.mark).toHaveBeenLastCalledWith({ boxes: [{ left: 0, top: 10, right: 40, bottom: 30 }] });
   });
@@ -80,7 +82,7 @@ describe("the phone's live camera", () => {
   test("does not take a word mostly in Latin letters for Japanese", async () => {
     const app = await scanning();
     const sign = { ...block("Tokyoの\n猫", 0), words: [word("Tokyoの", 0, 10, 50, 20), word("猫", 0, 25, 20, 30)] };
-    app.send("texts", { blocks: [sign, { ...block("Tokyoの", 100), words: [word("Tokyoの", 100, 10, 150, 30)] }] });
+    app.see([sign, { ...block("Tokyoの", 100), words: [word("Tokyoの", 100, 10, 150, 30)] }]);
     expect(app.text()).toBe("猫");
     expect(app.live.mark).toHaveBeenLastCalledWith({ boxes: [{ left: 0, top: 25, right: 20, bottom: 30 }] });
   });
@@ -88,14 +90,14 @@ describe("the phone's live camera", () => {
   test("keeps the times and dates written with the Japanese", async () => {
     const app = await scanning();
     const hours = { ...block("10:00から OPEN", 0), words: [word("10:00", 0, 10, 30, 30), word("から", 32, 10, 50, 30), word("OPEN", 60, 10, 90, 30)] };
-    app.send("texts", { blocks: [hours] });
+    app.see([hours]);
     expect(app.text()).toBe("10:00から");
     expect(app.live.mark).toHaveBeenLastCalledWith({ boxes: [{ left: 0, top: 10, right: 50, bottom: 30 }] });
   });
 
   test("takes a tapped box to its cards", async () => {
     const app = await scanning();
-    app.send("texts", { blocks: [block("猫", 0), block("犬", 200)] });
+    app.see([block("猫", 0), block("犬", 200)]);
     const scrolled: Element[] = [];
     const passages = [...app.root.querySelectorAll<HTMLElement>(".passage")];
     passages.forEach((p) => (p.scrollIntoView = function (this: Element) { scrolled.push(this); }));
@@ -120,6 +122,7 @@ describe("the phone's live camera", () => {
     const app = await scanning();
     const send = app.listeners.get("texts")!;
     app.press("Close");
+    send({ blocks: [block("猫", 0)] } as never);
     send({ blocks: [block("猫", 0)] } as never);
     expect(app.text()).toBe("");
   });

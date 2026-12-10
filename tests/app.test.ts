@@ -1067,9 +1067,11 @@ describe("scanning with the camera", () => {
       return answer instanceof Promise ? answer : Promise.resolve(answer);
     });
     const app = await open(undefined, undefined, readPhoto, device.open);
+    // Opens the camera and lets it read twice, as a text is shown once two readings found it.
     const start = async () => {
       button(app.root, "Scan with camera")!.click();
       await vi.advanceTimersByTimeAsync(0);
+      await next();
     };
     return { ...app, readPhoto, device, start };
   }
@@ -1087,7 +1089,7 @@ describe("scanning with the camera", () => {
     expect(app.root.querySelector("button, textarea")!.textContent).toBe("Scan with camera");
   });
 
-  test("reads what is in view at once, without a capture button", async () => {
+  test("reads what is in view as it goes, without a capture button", async () => {
     const app = await scanning([[{ text: "猫 \n| \n", box: box(0) }]]);
     await app.start();
     expect(button(app.root, "Capture")).toBeUndefined();
@@ -1116,27 +1118,32 @@ describe("scanning with the camera", () => {
     expect(scrolled).toEqual([passages[1]]);
   });
 
-  test("keeps reading, and changes the cards once two readings agree", async () => {
+  test("keeps reading, and changes the cards once most of the last readings agree", async () => {
     const cat = [{ text: "猫", box: box(0) }];
     const dog = [{ text: "犬", box: box(0) }];
     const bird = [{ text: "鳥", box: box(0) }];
-    const app = await scanning([cat, dog, bird, bird]);
+    const app = await scanning([cat, cat, dog, bird, bird]);
+    // One reading each step: they come 300 ms apart.
+    const reading = () => vi.advanceTimersByTimeAsync(300);
     await app.start();
+    expect(app.readPhoto).toHaveBeenCalledTimes(2);
     expect(text(app.root)).toBe("猫");
-    await next();
+    await reading();
     expect(numbers(app.root)).toEqual(["1"]);
     expect(text(app.root)).toBe("猫");
-    await next();
+    await reading();
     expect(text(app.root)).toBe("猫");
-    await next();
+    await reading();
+    expect(app.readPhoto).toHaveBeenCalledTimes(5);
     expect(text(app.root)).toBe("鳥");
   });
 
   test("keeps the last texts when the camera looks away", async () => {
-    const app = await scanning([[{ text: "猫", box: box(0) }], []]);
+    const app = await scanning([[{ text: "猫", box: box(0) }], [{ text: "猫", box: box(0) }], []]);
     await app.start();
     await next();
-    await next();
+    expect(numbers(app.root)).toEqual(["1"]);
+    for (let i = 0; i < 3; i++) await next();
     expect(text(app.root)).toBe("猫");
     expect(numbers(app.root)).toEqual([]);
     expect(message(app.root)).toContain("Point the camera at Japanese text");

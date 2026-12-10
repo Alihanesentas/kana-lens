@@ -3,6 +3,7 @@ import { action, element, svgElement } from "./dom";
 import type { Box, Found, ReadPhoto } from "./ocr";
 import { cleanOcrText, japaneseOnly } from "./ocr-text";
 import { hasJapanese } from "./script";
+import { steadier } from "./steady";
 
 // Time between two readings in the browser, so the computer is not kept busy.
 const REST = 300;
@@ -214,22 +215,22 @@ export function scanner(source: Source, fill: (text: string) => void, show: (i: 
   let session = 0;
   let open = false;
   let paused = false;
-  // The texts now on the page, and those of the last reading.
+  // The texts now on the page.
   let shown = "";
-  let last = "";
+  // What most of the last readings agree on, so a shaking hand or a misread letter
+  // neither moves the boxes nor swaps the cards all the time.
+  const steady = steadier();
 
   function read(found: Found[]) {
     if (!open) return;
-    const texts = japaneseTexts(found);
+    const texts = steady(japaneseTexts(found));
     source.mark(texts);
     const joined = texts.map((t) => t.text).join("\n");
     message.textContent = joined ? "" : "Point the camera at Japanese text.";
-    // After the first texts, two readings must agree, so a shaking hand does not swap the cards all the time.
-    if (joined && joined !== shown && (!shown || joined === last)) {
+    if (joined && joined !== shown) {
       shown = joined;
       fill(joined);
     }
-    last = joined;
   }
 
   function failed(error: unknown) {
@@ -262,7 +263,8 @@ export function scanner(source: Source, fill: (text: string) => void, show: (i: 
     pause.textContent = "Pause";
     pause.disabled = true;
     message.textContent = "";
-    shown = last = "";
+    shown = "";
+    steady.clear();
     try {
       await source.open(screen, { read, failed, tapped: show });
       if (mine !== session) return;
