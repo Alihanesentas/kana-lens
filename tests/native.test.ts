@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
-import { androidFiles, Language, nativeTranslator } from "../src/native";
+import { androidFiles, Language, nativeTranslator, phoneVoice } from "../src/native";
 
 describe("translating with ML Kit", () => {
   const plugin = () => ({
@@ -52,5 +52,20 @@ describe("saving a file on Android", () => {
     const cancelled = Object.assign(new Error("No place was chosen"), { code: "CANCELLED" });
     await expect(androidFiles({ save: async () => Promise.reject(cancelled) })("a.txt", "", "text/plain")).resolves.toBeUndefined();
     await expect(androidFiles({ save: async () => Promise.reject(new Error("disk full")) })("a.txt", "", "text/plain")).rejects.toThrow("disk full");
+  });
+});
+
+describe("the voice run by the phone", () => {
+  const base64 = (samples: number[]) => btoa(String.fromCharCode(...new Uint8Array(new Float32Array(samples).buffer)));
+
+  test("hands the phone the parts to say and reads back its samples", async () => {
+    const say = vi.fn(async (_: { parts: number[][] }) => ({ samples: base64([0.5, -0.25, 0]) }));
+    const samples = await phoneVoice({ say })([[0, 43, 0]]);
+    expect(say).toHaveBeenCalledWith({ parts: [[0, 43, 0]] });
+    expect([...samples]).toEqual([0.5, -0.25, 0]);
+  });
+
+  test("gives back no samples when there is nothing to say", async () => {
+    expect(await phoneVoice({ say: async () => ({ samples: "" }) })([])).toHaveLength(0);
   });
 });

@@ -1,16 +1,14 @@
 import { loadOnce } from "./load-once";
 import { hasJapanese } from "./script";
+import { workerCalls, type WorkerLike } from "./worker-calls";
+
+export type { WorkerLike } from "./worker-calls";
 
 export type Translate = ((text: string) => Promise<string>) & {
   // The translation, when every sentence of the text was translated before; it can be shown without waiting.
   known?: (text: string) => string | undefined;
 };
 
-export type WorkerLike = {
-  postMessage: (message: { id: number; text: string }) => void;
-  onmessage: ((event: MessageEvent) => void) | null;
-  onerror: ((event: ErrorEvent) => void) | null;
-};
 
 // How many translated sentences are kept.
 const REMEMBERED = 500;
@@ -65,31 +63,6 @@ export function createTranslator(load: () => Promise<Translate>, needed = hasJap
 
 // The model runs in a worker, so that typing and the cards never freeze.
 export function workerTranslator(create: () => WorkerLike): Translate {
-  let worker: WorkerLike | undefined;
-  let nextId = 0;
-  const waiting = new Map<number, { resolve: (result: string) => void; reject: (error: Error) => void }>();
-
-  function start(): WorkerLike {
-    const created = create();
-    created.onmessage = ({ data }) => {
-      const request = waiting.get(data.id);
-      waiting.delete(data.id);
-      if (data.error) request?.reject(new Error(data.error));
-      else request?.resolve(data.result);
-    };
-    created.onerror = (event) => {
-      for (const request of waiting.values()) request.reject(new Error(event.message));
-      waiting.clear();
-      worker = undefined;
-    };
-    return created;
-  }
-
-  return (text) =>
-    new Promise((resolve, reject) => {
-      worker ??= start();
-      const id = nextId++;
-      waiting.set(id, { resolve, reject });
-      worker.postMessage({ id, text });
-    });
+  const call = workerCalls<{ text: string }, string>(create);
+  return (text) => call({ text });
 }

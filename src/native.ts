@@ -2,6 +2,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { SaveFile } from "./files";
 import type { LiveText as LiveTextPlugin } from "./scanner";
+import type { RunModel } from "./voice";
 import { createTranslator, type Translate } from "./translator";
 
 type Translator = {
@@ -37,7 +38,20 @@ export function androidFiles(plugin: FilePlugin): SaveFile {
   };
 }
 
+type VoicePlugin = { say: (request: { parts: number[][] }) => Promise<{ samples: string }> };
+
+// VoicePlugin.java runs the voice's model with the phone's own ONNX runtime, on all of its cores:
+// several times faster than in the page. The samples come back as the bytes of 32-bit floats, in base64.
+export function phoneVoice(plugin: VoicePlugin): RunModel {
+  return async (parts) => {
+    const { samples } = await plugin.say({ parts });
+    const bytes = Uint8Array.from(atob(samples), (c) => c.charCodeAt(0));
+    return new Float32Array(bytes.buffer);
+  };
+}
+
 export const LiveText = registerPlugin<LiveTextPlugin>("LiveText");
+export const runVoiceOnPhone = phoneVoice(registerPlugin<VoicePlugin>("Voice"));
 // TranslatePlugin.java, which keeps a translator open for each pair of languages.
 const Translation = registerPlugin<Translator>("Translate");
 export const saveWithAndroid = androidFiles(registerPlugin<FilePlugin>("SaveFile"));

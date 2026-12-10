@@ -1,4 +1,4 @@
-// The Japanese voice that comes with the app: Kokoro with its jf_gongitsune voice, run in the page.
+// The Japanese voice that comes with the app: Kokoro with its jf_gongitsune voice, run in a worker.
 // It works the same on every phone and computer, with no network and no voices to install.
 import { loadOnce } from "./load-once";
 import { sentenceSounds, type Spoken } from "./phonemes";
@@ -75,39 +75,19 @@ export function wav(samples: Float32Array, rate: number): Blob {
   return new Blob([data.buffer], { type: "audio/wav" });
 }
 
-const STYLE = 256;
+// Runs the model on the numbers of each part of a text and gives back the sound of all of them.
+// The worker it runs in (voice-worker.ts) loads the model on its first call.
+export type RunModel = (parts: number[][]) => Promise<Float32Array>;
+
 const RATE = 24000;
 
-// Everything is served by the app itself, from public/voice (npm run voice). The words of the text,
-// and how each is said, come from the app's word splitter.
-export async function loadKokoro(splitter: () => Promise<(text: string) => Spoken[]>): Promise<Synthesize> {
-  const [ort, split, styles] = await Promise.all([
-    import("onnxruntime-web"),
-    splitter(),
-    fetch(`${location.origin}/voice/jf_gongitsune.bin`).then(async (response) => {
-      if (!response.ok) throw new Error(`The voice could not be read: ${response.status}`);
-      return new Float32Array(await response.arrayBuffer());
-    }),
-  ]);
-  const session = await ort.InferenceSession.create(`${location.origin}/voice/kokoro.onnx`);
-
+// The words of the text, and how each is said, come from the app's word splitter. Only the model
+// runs in the worker: in the page, making a word took seconds in which the page froze.
+export async function loadKokoro(splitter: () => Promise<(text: string) => Spoken[]>, run: RunModel): Promise<Synthesize> {
+  const [split] = await Promise.all([splitter(), run([])]);
   return async (text) => {
     const sounds = sentenceSounds(split(text));
     if (!sounds) throw new Error(`Nothing to say in "${text}"`);
-    const said: Float32Array[] = [];
-    for (const part of parts(sounds)) {
-      const ids = soundIds(part);
-      // The voice has a style for each length of text.
-      const at = Math.min(ids.length - 2, styles.length / STYLE - 1) * STYLE;
-      const { waveform } = await session.run({
-        input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
-        style: new ort.Tensor("float32", styles.slice(at, at + STYLE), [1, STYLE]),
-        speed: new ort.Tensor("float32", new Float32Array([1]), [1]),
-      });
-      said.push(waveform!.data as Float32Array);
-    }
-    const all = new Float32Array(said.reduce((n, s) => n + s.length, 0));
-    said.reduce((at, s) => (all.set(s, at), at + s.length), 0);
-    return wav(all, RATE);
+    return wav(await run(parts(sounds).map(soundIds)), RATE);
   };
 }

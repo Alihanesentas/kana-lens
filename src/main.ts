@@ -3,12 +3,13 @@ import { createDictionary, type Entry } from "./dictionary";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, Language, LiveText, saveWithAndroid, translateWithMlKit } from "./native";
+import { isNative, Language, LiveText, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
 import { audioPlayer, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
 import { bundledVoice, loadKokoro } from "./voice";
+import { workerCalls } from "./worker-calls";
 import { loadOnce } from "./load-once";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
@@ -43,8 +44,13 @@ const note = (text: string) => {
 };
 // The word splitter is shared: the app shows the words, the voice reads how each is said.
 const splitter = loadOnce(() => loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))));
+// On Android the phone's own ONNX runtime runs the voice; the browser runs it in a worker.
+const voiceWorker = workerCalls<{ parts: number[][] }, Float32Array>(
+  () => new Worker(new URL("./voice-worker.ts", import.meta.url), { type: "module" }),
+);
+const runVoice = native ? runVoiceOnPhone : (parts: number[][]) => voiceWorker({ parts });
 const bundled = bundledVoice({
-  load: () => loadKokoro(splitter),
+  load: () => loadKokoro(splitter, runVoice),
   player,
   loading: (busy) => note(busy ? "Loading the voice…" : ""),
   failed: () => {

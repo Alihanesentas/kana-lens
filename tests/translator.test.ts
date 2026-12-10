@@ -80,7 +80,7 @@ describe("the translator", () => {
 describe("the translator in a worker", () => {
   function fake() {
     const sent: { id: number; text: string }[] = [];
-    const worker: WorkerLike = { postMessage: (m) => void sent.push(m), onmessage: null, onerror: null };
+    const worker: WorkerLike = { postMessage: (m) => void sent.push(m as { id: number; text: string }), onmessage: null, onerror: null };
     const create = vi.fn(() => worker);
     const reply = (data: object) => worker.onmessage!({ data } as MessageEvent);
     return { worker, create, sent, reply };
