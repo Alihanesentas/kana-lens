@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { createTranslator, translationWorker, type WorkerLike } from "../src/translator";
+import { createTranslator, workerTranslator, type WorkerLike } from "../src/translator";
 
 const echo = async (text: string) => `en:${text}`;
 
@@ -67,13 +67,6 @@ describe("the translator", () => {
     expect(translate.known!("猫です。鳥です。")).toBeUndefined();
   });
 
-  test("cuts and joins the sentences as it is told", async () => {
-    const model = vi.fn(async (text: string) => `ja:${text}`);
-    const translate = createTranslator(async () => model, { needed: () => true, split: (text) => text.split(". "), join: "" });
-    expect(await translate("It is cold. I stay home")).toBe("ja:It is coldja:I stay home");
-    expect(model.mock.calls).toEqual([["It is cold"], ["I stay home"]]);
-  });
-
   test("forgets the oldest sentences once it holds many", async () => {
     const model = vi.fn(echo);
     const translate = createTranslator(async () => model);
@@ -86,8 +79,8 @@ describe("the translator", () => {
 
 describe("the translator in a worker", () => {
   function fake() {
-    const sent: { id: number; text: string; pair: string }[] = [];
-    const worker: WorkerLike = { postMessage: (m) => void sent.push(m as (typeof sent)[number]), onmessage: null, onerror: null };
+    const sent: { id: number; text: string }[] = [];
+    const worker: WorkerLike = { postMessage: (m) => void sent.push(m as { id: number; text: string }), onmessage: null, onerror: null };
     const create = vi.fn(() => worker);
     const reply = (data: object) => worker.onmessage!({ data } as MessageEvent);
     return { worker, create, sent, reply };
@@ -95,7 +88,7 @@ describe("the translator in a worker", () => {
 
   test("matches each answer to its request", async () => {
     const { create, sent, reply } = fake();
-    const translate = translationWorker(create).between("ja>en");
+    const translate = workerTranslator(create);
     const first = translate("猫");
     const second = translate("犬");
     reply({ id: sent[1].id, result: "dog" });
@@ -103,57 +96,20 @@ describe("the translator in a worker", () => {
     expect(await Promise.all([first, second])).toEqual(["cat", "dog"]);
   });
 
-  test("asks for the languages of each translator", async () => {
-    const { create, sent } = fake();
-    const worker = translationWorker(create);
-    void worker.between("ja>en")("猫");
-    void worker.between("en>ja")("cat");
-    expect(sent.map(({ text, pair }) => [text, pair])).toEqual([["猫", "ja>en"], ["cat", "en>ja"]]);
-    expect(create).toHaveBeenCalledTimes(1);
-  });
-
   test("passes on a model error", async () => {
     const { create, sent, reply } = fake();
-    const result = translationWorker(create).between("ja>en")("猫");
+    const result = workerTranslator(create)("猫");
     reply({ id: sent[0].id, error: "no memory" });
     await expect(result).rejects.toThrow("no memory");
   });
 
   test("fails what is waiting when the worker crashes, then starts a new one", async () => {
     const { worker, create } = fake();
-    const translate = translationWorker(create).between("ja>en");
+    const translate = workerTranslator(create);
     const result = translate("猫");
     worker.onerror!({ message: "crashed" } as ErrorEvent);
     await expect(result).rejects.toThrow("crashed");
     void translate("犬");
     expect(create).toHaveBeenCalledTimes(2);
-  });
-
-  test("tells how far a model has loaded, also to a listener that comes later", async () => {
-    const { create, reply } = fake();
-    const worker = translationWorker(create);
-    const early = vi.fn();
-    worker.loading(early);
-    void worker.between("en>ja")("cat");
-    const state = { loaded: 5, total: 10, downloading: true };
-    reply({ loading: state });
-    expect(early).toHaveBeenLastCalledWith(state);
-    const late = vi.fn();
-    worker.loading(late);
-    expect(late).toHaveBeenLastCalledWith(state);
-    reply({ loading: null });
-    expect(early).toHaveBeenLastCalledWith(null);
-    expect(late).toHaveBeenLastCalledWith(null);
-  });
-
-  test("stops saying a model is loading when the worker crashes", async () => {
-    const { worker, create, reply } = fake();
-    const translator = translationWorker(create);
-    const listener = vi.fn();
-    translator.loading(listener);
-    translator.between("en>ja")("cat").catch(() => {});
-    reply({ loading: { loaded: 5, total: 10, downloading: true } });
-    worker.onerror!({ message: "out of memory" } as ErrorEvent);
-    expect(listener).toHaveBeenLastCalledWith(null);
   });
 });

@@ -10,8 +10,7 @@ import { scanner, webSource, type Source } from "./scanner";
 import { hasJapanese } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
-import type { Loading } from "./model-loading";
-import type { LoadingNews, Translate } from "./translator";
+import type { Translate } from "./translator";
 import { wordClasses } from "./word-class";
 import type { Entry } from "./dictionary";
 import type { Word } from "./words";
@@ -19,19 +18,20 @@ import type { Word } from "./words";
 export type { Engine } from "./cards";
 export type { Store } from "./saved";
 
-export type Language = "ja" | "en";
+export type Language = "ja" | "en" | "tr";
 
 const LANGUAGES: { code: Language; name: string; placeholder: string }[] = [
   { code: "ja", name: "日本語", placeholder: "日本語を入力 / Type Japanese text" },
   { code: "en", name: "English", placeholder: "Type English to see it in Japanese" },
+  { code: "tr", name: "Türkçe", placeholder: "Japoncasını görmek için Türkçe yazın" },
 ];
 
 export type Options = {
   translate?: Translate;
-  // The translator from English into Japanese. Without it only Japanese is read.
+  // Translators from English and Turkish into Japanese. Without them only Japanese is read.
   toJapanese?: Partial<Record<Exclude<Language, "ja">, Translate>>;
-  // How far the models of those translators have loaded, shown while one is on its way.
-  translationLoading?: LoadingNews;
+  // Turkish into English, to look Turkish words up in the English meanings of the dictionary.
+  toEnglish?: Translate;
   readPhoto?: ReadPhoto;
   openCamera?: OpenCamera;
   // The phone's own live camera; without it the browser camera and `readPhoto` are used.
@@ -45,7 +45,7 @@ export type Options = {
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, translationLoading, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
+  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -55,36 +55,6 @@ export async function startApp(
   status.setAttribute("role", "status");
   const results = element("div", "", "passages");
   const found = element("div", "", "found");
-  // The first time on the phone the models are downloaded, which takes a while; this shows how far.
-  const modelLoading = element("div", "", "model-loading");
-  modelLoading.hidden = true;
-  const loadingText = element("p");
-  const loadingBar = document.createElement("progress");
-  loadingBar.setAttribute("aria-label", "Translation model");
-  modelLoading.append(loadingText, loadingBar);
-  let loadingNow: Loading | null = null;
-  function showLoading() {
-    modelLoading.hidden = !loadingNow || from === "ja";
-    if (!loadingNow) return;
-    const { loaded, total, downloading } = loadingNow;
-    const mb = (bytes: number) => Math.round(bytes / 1e6);
-    if (total > 0 && loaded >= total) {
-      // Read in full; the runtime still builds the model, which the bar cannot measure.
-      loadingText.textContent = "Getting the translation model ready…";
-      loadingBar.removeAttribute("value");
-      return;
-    }
-    const downloadingText = "Downloading the translation model, only this once";
-    // The sizes are known only once the files have started coming.
-    if (total === 0) {
-      loadingText.textContent = downloading ? `${downloadingText}…` : "Loading the translation model…";
-      loadingBar.removeAttribute("value");
-      return;
-    }
-    loadingText.textContent = downloading ? `${downloadingText}: ${mb(loaded)} of ${mb(total)} MB` : "Loading the translation model…";
-    loadingBar.max = total;
-    loadingBar.value = loaded;
-  }
 
   // The language typed in. Anything but Japanese is turned into Japanese first.
   let from: Language = "ja";
@@ -96,12 +66,10 @@ export async function startApp(
     from = language;
     input.placeholder = LANGUAGES.find((l) => l.code === language)!.placeholder;
     switcher?.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.code === language)));
-    showLoading();
   }
   for (const language of offered) {
     const button = action(language.name, () => {
       choose(language.code);
-      if (language.code !== "ja") toJapanese?.[language.code]?.load?.().catch(console.error);
       input.dispatchEvent(new Event("input"));
       input.focus();
     }, "toggle");
@@ -109,10 +77,6 @@ export async function startApp(
     switcher?.append(button);
   }
   choose("ja");
-  translationLoading?.((loading) => {
-    loadingNow = loading;
-    showLoading();
-  });
 
   // Scanned, recent and saved texts are Japanese.
   const fill = (text: string) => {
@@ -135,7 +99,7 @@ export async function startApp(
     if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
   });
   const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
-  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, modelLoading, status, found, results);
+  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, found, results);
 
   let engine: Engine;
   try {
@@ -207,7 +171,7 @@ export async function startApp(
     return [...new Set(said)];
   }
 
-  // English is turned into Japanese once typing pauses; an answer for older text is dropped.
+  // English or Turkish is turned into Japanese once typing pauses; an answer for older text is dropped.
   let asked = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   // Dictionary words for what was typed, each opening as Japanese when chosen.
@@ -228,8 +192,10 @@ export async function startApp(
     found.append(element("p", `Japanese words for “${english}”`, "label"), list);
   }
 
-  function lookUp(english: string) {
-    if (engine.find) showFound(english, engine.find(english));
+  async function lookUp(text: string, mine: number) {
+    if (!engine.find) return;
+    const english = from === "tr" ? await toEnglish?.(text).catch((error) => console.error(error)) : text;
+    if (mine === asked && english) showFound(english.trim(), engine.find(english));
   }
 
   async function translateInto(text: string, into: Translate, mine: number) {
@@ -253,10 +219,7 @@ export async function startApp(
     found.replaceChildren();
     status.textContent = text ? "Translating into Japanese…" : "";
     if (!text) return;
-    waiting = setTimeout(() => {
-      lookUp(text);
-      void translateInto(text, into, mine);
-    }, 600);
+    waiting = setTimeout(() => void Promise.all([lookUp(text, mine), translateInto(text, into, mine)]), 600);
   }
 
   input.addEventListener("input", () => {

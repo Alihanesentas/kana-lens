@@ -11,7 +11,7 @@ type Translator = {
 };
 
 // The languages as ML Kit names them.
-export const Language = { Japanese: "ja", English: "en" } as const;
+export const Language = { Japanese: "ja", English: "en", Turkish: "tr" } as const;
 export type Language = (typeof Language)[keyof typeof Language];
 
 // English is built into ML Kit; any other language is downloaded the first time.
@@ -22,7 +22,7 @@ export function nativeTranslator(translation: Translator, from: Language = Langu
   return createTranslator(async () => {
     for (const language of models) await translation.downloadModel({ language });
     return async (text) => (await translation.translate({ text, sourceLanguage: from, targetLanguage: to })).text;
-  }, { needed });
+  }, needed);
 }
 
 type FilePlugin = { save: (file: { name: string; text: string; type: string }) => Promise<void> };

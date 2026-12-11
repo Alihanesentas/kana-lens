@@ -23,6 +23,6 @@ describe("the thanks at the bottom of the page", () => {
 
   test("says what each one is used for", () => {
     const fugu = [...credits().querySelectorAll("li")].find((li) => li.textContent!.startsWith("FuguMT"))!;
-    expect(fugu.textContent).toBe("FuguMT by staka, made ready for the browser by Kadonox: translation between Japanese and English");
+    expect(fugu.textContent).toBe("FuguMT by staka, made ready for the browser by Kadonox: translation into English");
   });
 });

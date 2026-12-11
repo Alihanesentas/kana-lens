@@ -25,6 +25,13 @@ describe("translating with ML Kit", () => {
     expect(translation.translate).toHaveBeenCalledWith({ text: "I like cats", sourceLanguage: "en", targetLanguage: "ja" });
   });
 
+  test("downloads both Turkish and Japanese to turn Turkish into Japanese", async () => {
+    const translation = plugin();
+    await nativeTranslator(translation, Language.Turkish, Language.Japanese)("kedi");
+    expect(translation.downloadModel.mock.calls).toEqual([[{ language: "tr" }], [{ language: "ja" }]]);
+    expect(translation.translate).toHaveBeenCalledWith({ text: "kedi", sourceLanguage: "tr", targetLanguage: "ja" });
+  });
+
   test("tries the download again after a failure", async () => {
     const translation = plugin();
     translation.downloadModel.mockRejectedValueOnce(new Error("offline"));
