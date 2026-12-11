@@ -1,4 +1,5 @@
 import { loadOnce } from "./load-once";
+import type { Loading } from "./model-loading";
 import { hasJapanese } from "./script";
 import { workerCalls, type WorkerLike } from "./worker-calls";
 
@@ -7,6 +8,8 @@ export type { WorkerLike } from "./worker-calls";
 export type Translate = ((text: string) => Promise<string>) & {
   // The translation, when every sentence of the text was translated before; it can be shown without waiting.
   known?: (text: string) => string | undefined;
+  // Loads the model ahead, so the first sentence does not wait for it.
+  load?: () => Promise<unknown>;
 };
 
 
@@ -61,8 +64,29 @@ export function createTranslator(load: () => Promise<Translate>, needed = hasJap
   return translate;
 }
 
-// The model runs in a worker, so that typing and the cards never freeze.
-export function workerTranslator(create: () => WorkerLike): Translate {
-  const call = workerCalls<{ text: string }, string>(create);
-  return (text) => call({ text });
+// The models run in a worker, so that typing and the cards never freeze, even while one loads.
+// The worker also says how far a model has loaded; `loading` hands that on, starting with the
+// news so far, so a page that asks late still learns that a model is on its way.
+export type Pair = "ja>en" | "en>ja" | "tr>en" | "tr>ja";
+export type LoadingNews = (listener: (loading: Loading | null) => void) => void;
+
+export function translationWorker(create: () => WorkerLike): { between: (pair: Pair) => Translate; loading: LoadingNews } {
+  let latest: Loading | null = null;
+  const listeners = new Set<(loading: Loading | null) => void>();
+  const tell = (loading: Loading | null) => {
+    latest = loading;
+    for (const listener of listeners) listener(loading);
+  };
+  const call = workerCalls<{ text: string; pair: Pair }, string>(create, (news) => {
+    if ("loading" in news) tell(news.loading as Loading | null);
+    // A worker that crashed while loading will not say it is done.
+    if ("crashed" in news) tell(null);
+  });
+  return {
+    between: (pair) => Object.assign((text: string) => call({ text, pair }), { load: () => call({ text: "", pair }) }),
+    loading: (listener) => {
+      listeners.add(listener);
+      listener(latest);
+    },
+  };
 }

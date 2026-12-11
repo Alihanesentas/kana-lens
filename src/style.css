@@ -109,6 +109,31 @@ textarea {
 }
 .recent button:hover { border-color: var(--muted); }
 /* Dictionary words for English or Turkish typed in the box. */
+/* How far the translation model has loaded, the first time it is downloaded. */
+.model-loading { margin-top: 0.75rem; }
+.model-loading p { margin: 0 0 0.375rem; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.model-loading progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--line);
+  color: var(--seal);
+  appearance: none;
+}
+.model-loading progress::-webkit-progress-bar { background: var(--line); border-radius: 2px; }
+.model-loading progress::-webkit-progress-value { background: var(--seal); border-radius: 2px; }
+.model-loading progress::-moz-progress-bar { background: var(--seal); border-radius: 2px; }
+/* Without a value the bar cannot say how far; a short piece moves along it instead. */
+.model-loading progress:indeterminate {
+  background: linear-gradient(90deg, transparent 0 40%, var(--seal) 40% 60%, transparent 60%) var(--line);
+  background-size: 250% 100%;
+  animation: busy 1.2s linear infinite;
+}
+.model-loading progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@keyframes busy { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .model-loading progress:indeterminate { animation: none; } }
 .found { margin-top: 0.75rem; }
 .found .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .found .list { display: grid; margin-top: 0.375rem; border-top: 1px solid var(--line); }

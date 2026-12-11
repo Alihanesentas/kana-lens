@@ -32,7 +32,7 @@ kana-lens reads Japanese for people who are learning it. Point the phone's camer
 - **Cuts the sentence into phrases** and names the role of each one: topic, subject, object, place, time, predicate and so on.
 - **Explains every word**: its reading, meaning from JMdict, word class, and what a particle or ending does there.
 - **Opens a word** to the forms of a verb or adjective and to each kanji and kana it is written with: meanings, readings, school grade, frequency, romaji and an animated stroke order.
-- **Turns English and Turkish into Japanese** (Android app), then reads the Japanese the same way.
+- **Turns English and Turkish into Japanese**, then reads the Japanese the same way.
 - **Speaks** words and sentences with a Japanese voice that comes with the app ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), its jf_gongitsune voice), the same on every phone and without a network. In the browser, VOICEVOX is used instead when it runs.
 - **Finds Japanese words for English and Turkish ones** in the dictionary, also when they are spelled a little wrong.
 - **Keeps your words**: save them from any card and review them as flashcards; a word you know comes back after a day, then three, then a week and longer. Export them to Anki, or back them up to a file and restore them on another phone. Recent texts are kept too.
@@ -44,7 +44,7 @@ kana-lens reads Japanese for people who are learning it. Point the phone's camer
 flowchart LR
     camera["Camera or photo"] --> ocr["Text recognition<br/>ML Kit · Tesseract"]
     typed["Typed text"] --> split
-    other["English or Turkish"] --> into["Translation into Japanese<br/>ML Kit"] --> split
+    other["English or Turkish"] --> into["Translation into Japanese<br/>FuguMT · OPUS-MT"] --> split
     ocr --> split["Word splitter<br/>kuromoji"]
     split --> words["Words and phrases<br/>readings, roles, grammar"]
     words --> dict["Dictionaries<br/>JMdict · KANJIDIC2 · KanjiVG"]
@@ -53,7 +53,7 @@ flowchart LR
     out --> cards
 ```
 
-Everything runs on the device. On Android the only downloads after installing are ML Kit's language models, the first time a language is translated.
+Everything runs on the device. On Android the only downloads after installing are the translation models: ML Kit's for Japanese, the first time a Japanese text is translated, and FuguMT and OPUS-MT (about 250 MB, with a bar showing how far) the first time English or Turkish is chosen.
 
 ## Download
 
@@ -69,13 +69,13 @@ You need Node.js 22 or newer, and [ffmpeg](https://ffmpeg.org) with libopus for 
 npm install
 npm run dictionary   # JMdict and KANJIDIC2
 npm run strokes      # KanjiVG stroke order
-npm run model        # translation model (about 145 MB) and photo reader, for the browser
+npm run model        # translation models (about 390 MB) and photo reader, for the browser
 npm run voice        # the Japanese voice (about 180 MB), and its recordings of the common words
 npm run dev          # opens the app in the browser
 npm test
 ```
 
-**Android.** `npm run android` copies the app into `android/`. Open that folder in Android Studio, or run `./gradlew assembleDebug` inside it with JDK 21. On the phone, ML Kit reads the camera and translates, so the browser model is left out of the app.
+**Android.** `npm run android` copies the app into `android/`. Open that folder in Android Studio, or run `./gradlew assembleDebug` inside it with JDK 21. On the phone, ML Kit reads the camera and translates Japanese, so those parts of the browser build are left out of the app; the models for English and Turkish are downloaded by the app itself.
 
 **Recorded words.** `npm run voice` also records the dictionary's common words with the voice, into `public/voice/words`, so they play at once: on a slow phone the voice takes a few seconds for a word. This takes a while the first time; words already recorded are kept.
 
@@ -96,8 +96,9 @@ The data and libraries it uses keep their own licences. The app thanks the peopl
 | [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), Electronic Dictionary Research and Development Group, as JSON by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Word meanings, kanji details | [EDRDG licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) |
 | [KanjiVG](https://kanjivg.tagaini.net), Ulrich Apel | Stroke order, and the か of the logo | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) with [mecab-ipadic](https://taku910.github.io/mecab/) | Word splitter and its dictionary | Apache-2.0; IPADIC under its own licence, see kuromoji's [NOTICE](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md) |
-| [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) by staka, as [ONNX](https://huggingface.co/Kadonox/fugumt-ja-en-onnx) by Kadonox, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | CC BY-SA 4.0; Transformers.js Apache-2.0 |
+| [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) and [en-ja](https://huggingface.co/staka/fugumt-en-ja) by staka, as ONNX by [Kadonox](https://huggingface.co/Kadonox/fugumt-en-ja-onnx), run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation between Japanese and English | CC BY-SA 4.0; Transformers.js Apache-2.0 |
+| [OPUS-MT tr-en](https://huggingface.co/Helsinki-NLP/opus-mt-tr-en) by Helsinki-NLP, as [ONNX](https://huggingface.co/Xenova/opus-mt-tr-en) by Xenova | Turkish into English, on the way to Japanese | Apache-2.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
-| [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) | Reading the camera and translating on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX Apache-2.0 |
+| [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) | Reading the camera and translating Japanese on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX Apache-2.0 |
 | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) as [uint8 ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) with the jf_gongitsune voice, run by [ONNX Runtime](https://onnxruntime.ai); its Japanese sounds follow [misaki](https://github.com/hexgrad/misaki) | The Japanese voice | Apache-2.0; misaki MIT; ONNX Runtime MIT |
 | [Capacitor](https://capacitorjs.com) | The Android app | MIT |

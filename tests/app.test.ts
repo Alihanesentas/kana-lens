@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { startApp, type Engine, type Store } from "../src/app";
 import type { OpenCamera } from "../src/camera";
 import type { Found, ReadPhoto } from "../src/ocr";
+import type { Loading } from "../src/model-loading";
+import type { LoadingNews } from "../src/translator";
 
 const word = (surface: string, pos = "名詞") => ({
   surface,
@@ -1299,11 +1301,11 @@ describe("translating into Japanese", () => {
     tr = en,
     readPhoto?: ReadPhoto,
     store?: Store,
-    { find, toEnglish }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string> } = {},
+    { find, toEnglish, translationLoading }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string>; translationLoading?: LoadingNews } = {},
   ) {
     const root = document.createElement("div");
     const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
-    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, readPhoto, openCamera: camera, store });
+    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, translationLoading, readPhoto, openCamera: camera, store });
     const type = (text: string) => {
       const input = root.querySelector("textarea")!;
       input.value = text;
@@ -1423,6 +1425,69 @@ describe("translating into Japanese", () => {
     await pause();
     expect(app.root.querySelector("[role=status]")!.textContent).toContain("No Japanese translation");
     expect(app.cards()).toHaveLength(0);
+  });
+
+  test("loads the model as soon as English or Turkish is chosen", async () => {
+    const en = Object.assign(vi.fn(async () => "猫"), { load: vi.fn(async () => "") });
+    const tr = Object.assign(vi.fn(async () => "猫"), { load: vi.fn(async () => "") });
+    const app = await withTranslators(en, tr);
+    expect(en.load).not.toHaveBeenCalled();
+    choose(app.root, "Türkçe");
+    expect(tr.load).toHaveBeenCalledTimes(1);
+    expect(en.load).not.toHaveBeenCalled();
+  });
+
+  function loadingNews() {
+    let listener: (loading: Loading | null) => void = () => {};
+    const translationLoading: LoadingNews = (l) => void (listener = l);
+    return { translationLoading, tell: (loading: Loading | null) => listener(loading) };
+  }
+  const bar = (root: HTMLElement) => root.querySelector<HTMLElement>(".model-loading")!;
+
+  test("shows how much of the model has been downloaded, and nothing once it is ready", async () => {
+    const { translationLoading, tell } = loadingNews();
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
+    choose(app.root, "English");
+    expect(bar(app.root).hidden).toBe(true);
+    tell({ loaded: 120e6, total: 256e6, downloading: true });
+    expect(bar(app.root).hidden).toBe(false);
+    expect(bar(app.root).textContent).toContain("120 of 256 MB");
+    const progress = bar(app.root).querySelector("progress")!;
+    expect(progress.value).toBe(120e6);
+    expect(progress.max).toBe(256e6);
+    tell(null);
+    expect(bar(app.root).hidden).toBe(true);
+  });
+
+  test("shows no sizes before the files have started coming", async () => {
+    const { translationLoading, tell } = loadingNews();
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
+    choose(app.root, "English");
+    tell({ loaded: 0, total: 0, downloading: true });
+    expect(bar(app.root).textContent).toBe("Downloading the translation model, only this once…");
+    expect(bar(app.root).querySelector("progress")!.hasAttribute("value")).toBe(false);
+  });
+
+  test("says the model is being made ready once all of it is read", async () => {
+    const { translationLoading, tell } = loadingNews();
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
+    choose(app.root, "Türkçe");
+    tell({ loaded: 50, total: 100, downloading: false });
+    expect(bar(app.root).textContent).toContain("Loading the translation model");
+    tell({ loaded: 100, total: 100, downloading: true });
+    expect(bar(app.root).textContent).toContain("Getting the translation model ready");
+    expect(bar(app.root).querySelector("progress")!.hasAttribute("value")).toBe(false);
+  });
+
+  test("shows the download only while English or Turkish is chosen", async () => {
+    const { translationLoading, tell } = loadingNews();
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
+    tell({ loaded: 1, total: 100, downloading: true });
+    expect(bar(app.root).hidden).toBe(true);
+    choose(app.root, "English");
+    expect(bar(app.root).hidden).toBe(false);
+    choose(app.root, "日本語");
+    expect(bar(app.root).hidden).toBe(true);
   });
 
   test("says so when the translation fails", async () => {

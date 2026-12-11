@@ -4,7 +4,7 @@ import { credits } from "./credits";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, Language, LiveText, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
+import { isNative, LiveText, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
@@ -12,23 +12,24 @@ import { audioPlayer, findVoicevox, voicevoxSpeech, type Speak } from "./speech"
 import { bundledVoice, loadKokoro, recordedWords } from "./voice";
 import { workerCalls } from "./worker-calls";
 import { loadOnce } from "./load-once";
-import { workerTranslator } from "./translator";
+import { translationWorker } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
 
-// On Android, ML Kit does the reading and translating; the browser uses the models we serve.
+// FuguMT and opus-mt turn English and Turkish into Japanese, in a worker; ML Kit got sentences in another
+// order wrong. On Android the worker downloads them the first time (see translate-worker.ts).
 const native = isNative();
-const translate = native
-  ? translateWithMlKit()
-  : workerTranslator(() => new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module" }));
+const startWorker = () =>
+  new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module", name: native ? "remote" : "local" });
+const intoJapanese = translationWorker(startWorker);
+const toJapanese = { en: intoJapanese.between("en>ja"), tr: intoJapanese.between("tr>ja") };
+const toEnglish = intoJapanese.between("tr>en");
+// Japanese into English has a worker of its own, so the cards never wait behind a sentence typed in English.
+// On Android ML Kit still does it, which needs no download.
+const translate = native ? translateWithMlKit() : translationWorker(startWorker).between("ja>en");
 // On Android the phone shows and reads the camera itself; the browser reads its pictures with Tesseract.
 const live = native ? nativeSource(LiveText) : undefined;
 const readPhoto = native ? undefined : readWithTesseract;
-// Only ML Kit can turn English and Turkish into Japanese; the browser has no model small enough.
-const toJapanese = native
-  ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
-  : undefined;
-const toEnglish = native ? translateWithMlKit(Language.Turkish, Language.English) : undefined;
 
 // The voice that comes with the app speaks everywhere. In the browser VOICEVOX speaks instead
 // when it runs on this computer, as it sounds more natural still.
@@ -94,4 +95,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
   return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
-}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });
+}, { translate, toJapanese, toEnglish, translationLoading: intoJapanese.loading, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });

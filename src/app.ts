@@ -10,7 +10,8 @@ import { scanner, webSource, type Source } from "./scanner";
 import { hasJapanese } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
-import type { Translate } from "./translator";
+import type { Loading } from "./model-loading";
+import type { LoadingNews, Translate } from "./translator";
 import { wordClasses } from "./word-class";
 import type { Entry } from "./dictionary";
 import type { Word } from "./words";
@@ -32,6 +33,8 @@ export type Options = {
   toJapanese?: Partial<Record<Exclude<Language, "ja">, Translate>>;
   // Turkish into English, to look Turkish words up in the English meanings of the dictionary.
   toEnglish?: Translate;
+  // How far the models of those translators have loaded, shown while one is on its way.
+  translationLoading?: LoadingNews;
   readPhoto?: ReadPhoto;
   openCamera?: OpenCamera;
   // The phone's own live camera; without it the browser camera and `readPhoto` are used.
@@ -45,7 +48,7 @@ export type Options = {
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
+  { translate, toJapanese, toEnglish, translationLoading, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -55,6 +58,36 @@ export async function startApp(
   status.setAttribute("role", "status");
   const results = element("div", "", "passages");
   const found = element("div", "", "found");
+  // The first time on the phone the models are downloaded, which takes a while; this shows how far.
+  const modelLoading = element("div", "", "model-loading");
+  modelLoading.hidden = true;
+  const loadingText = element("p");
+  const loadingBar = document.createElement("progress");
+  loadingBar.setAttribute("aria-label", "Translation model");
+  modelLoading.append(loadingText, loadingBar);
+  let loadingNow: Loading | null = null;
+  function showLoading() {
+    modelLoading.hidden = !loadingNow || from === "ja";
+    if (!loadingNow) return;
+    const { loaded, total, downloading } = loadingNow;
+    const mb = (bytes: number) => Math.round(bytes / 1e6);
+    if (total > 0 && loaded >= total) {
+      // Read in full; the runtime still builds the model, which the bar cannot measure.
+      loadingText.textContent = "Getting the translation model ready…";
+      loadingBar.removeAttribute("value");
+      return;
+    }
+    const downloadingText = "Downloading the translation model, only this once";
+    // The sizes are known only once the files have started coming.
+    if (total === 0) {
+      loadingText.textContent = downloading ? `${downloadingText}…` : "Loading the translation model…";
+      loadingBar.removeAttribute("value");
+      return;
+    }
+    loadingText.textContent = downloading ? `${downloadingText}: ${mb(loaded)} of ${mb(total)} MB` : "Loading the translation model…";
+    loadingBar.max = total;
+    loadingBar.value = loaded;
+  }
 
   // The language typed in. Anything but Japanese is turned into Japanese first.
   let from: Language = "ja";
@@ -66,10 +99,12 @@ export async function startApp(
     from = language;
     input.placeholder = LANGUAGES.find((l) => l.code === language)!.placeholder;
     switcher?.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.code === language)));
+    showLoading();
   }
   for (const language of offered) {
     const button = action(language.name, () => {
       choose(language.code);
+      if (language.code !== "ja") toJapanese?.[language.code]?.load?.().catch(console.error);
       input.dispatchEvent(new Event("input"));
       input.focus();
     }, "toggle");
@@ -77,6 +112,10 @@ export async function startApp(
     switcher?.append(button);
   }
   choose("ja");
+  translationLoading?.((loading) => {
+    loadingNow = loading;
+    showLoading();
+  });
 
   // Scanned, recent and saved texts are Japanese.
   const fill = (text: string) => {
@@ -99,7 +138,7 @@ export async function startApp(
     if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
   });
   const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
-  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, found, results);
+  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, modelLoading, status, found, results);
 
   let engine: Engine;
   try {
