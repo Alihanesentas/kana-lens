@@ -53,11 +53,11 @@ flowchart LR
     out --> cards
 ```
 
-Everything runs on the device except turning English and Turkish into Japanese and the voice, which Google Translate does: what you type there, and the Japanese you listen to, is sent to Google. The app uses the addresses Google's own translation pages use, which are not an official API, so Google may change or close them. The voice used to come with the app, where it took three quarters of its size. The small translation models that fit on a phone lost too much of what was meant; that work is kept on the `offline-translation` branch. On Android the only downloads after installing are ML Kit's language models, the first time a Japanese text is translated.
+Everything runs on the device except turning English and Turkish into Japanese and the voice, which Google Translate does: what you type there, and the Japanese you listen to, is sent to Google. The app uses the addresses Google's own translation pages use, which are not an official API, so Google may change or close them. Translation models small enough for a phone lost too much of the meaning; that work is kept on the `offline-translation` branch. On Android the only downloads after installing are ML Kit's language models, the first time a Japanese text is translated.
 
 ## Download
 
-The Android app is on the [releases page](https://github.com/Alihanesentas/kana-lens/releases). Download the `.apk` file (about 80 MB) on the phone and open it; Android asks once to allow installing apps from your browser or file manager. It needs Android 7 or newer. It is not on Google Play. Reading Japanese and the dictionary work without a network; listening, and turning English and Turkish into Japanese, need the internet.
+The Android app is on the [releases page](https://github.com/Alihanesentas/kana-lens/releases). Download the `.apk` file (about 80 MB) on the phone and open it; Android asks once to allow installing apps from your browser or file manager. It needs Android 7 or newer. It is not on Google Play. Reading Japanese, the dictionary and the translation into English work without a network; listening, and turning English and Turkish into Japanese, need the internet.
 
 The project is young: see [PLAN.md](PLAN.md) for what is done and what is next.
 
@@ -93,8 +93,9 @@ The data and libraries it uses keep their own licences. The app thanks the peopl
 | [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), Electronic Dictionary Research and Development Group, as JSON by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Word meanings, kanji details | [EDRDG licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) |
 | [KanjiVG](https://kanjivg.tagaini.net), Ulrich Apel | Stroke order, and the か of the logo | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) with [mecab-ipadic](https://taku910.github.io/mecab/) | Word splitter and its dictionary | Apache-2.0; IPADIC under its own licence, see kuromoji's [NOTICE](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md) |
-| [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) by staka, as [ONNX](https://huggingface.co/Kadonox/fugumt-ja-en-onnx) by Kadonox, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | CC BY-SA 4.0; Transformers.js Apache-2.0 |
+| [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) by staka, as [ONNX](https://huggingface.co/Kadonox/fugumt-ja-en-onnx) by Kadonox, run with [Transformers.js](https://github.com/huggingface/transformers.js) and [ONNX Runtime](https://onnxruntime.ai) | Translation in the browser | CC BY-SA 4.0; Transformers.js Apache-2.0; ONNX Runtime MIT |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
 | [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) | Reading the camera and translating Japanese on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX Apache-2.0 |
 | [Google Translate](https://translate.google.com) | English and Turkish into Japanese, and the Japanese voice, online | [Google terms](https://policies.google.com/terms) |
+| [VOICEVOX](https://voicevox.hiroshiba.jp/), when it runs on the computer; not part of the app | The voice in the browser | [VOICEVOX terms](https://voicevox.hiroshiba.jp/term/), and each voice's own |
 | [Capacitor](https://capacitorjs.com) | The Android app | MIT |
