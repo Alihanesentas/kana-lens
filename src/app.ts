@@ -11,6 +11,7 @@ import { hasJapanese } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
+import { TranslationError } from "./google";
 import { wordClasses } from "./word-class";
 import type { Entry } from "./dictionary";
 import type { Word } from "./words";
@@ -55,7 +56,6 @@ export async function startApp(
   status.setAttribute("role", "status");
   const results = element("div", "", "passages");
   const found = element("div", "", "found");
-
   // The language typed in. Anything but Japanese is turned into Japanese first.
   let from: Language = "ja";
   const offered = LANGUAGES.filter((l) => l.code === "ja" || toJapanese?.[l.code]);
@@ -208,7 +208,20 @@ export async function startApp(
       if (isJapanese) read(japanese);
     } catch (error) {
       console.error(error);
-      if (mine === asked) status.textContent = "Translation into Japanese not available.";
+      if (mine !== asked) return;
+      status.textContent = failureMessage(error);
+    }
+  }
+
+  function failureMessage(error: unknown): string {
+    if (!(error instanceof TranslationError)) return "Translation into Japanese not available.";
+    switch (error.reason) {
+      case "offline":
+        return "No internet connection: translating into Japanese needs one.";
+      case "busy":
+        return "Google Translate is busy. Try again in a moment.";
+      default:
+        return "Translation into Japanese not available.";
     }
   }
 

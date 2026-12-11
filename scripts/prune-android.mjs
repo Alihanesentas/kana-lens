@@ -1,6 +1,5 @@
 // Leaves out of the Android build what only the browser uses: the translation model, the photo reader,
-// and the ONNX runtime files of the page. On Android, ML Kit translates and the phone's own ONNX
-// runtime runs the voice (VoicePlugin.java); the voice's model and style stay, as it reads them.
+// and the ONNX runtime files of the page. On Android, ML Kit translates.
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 

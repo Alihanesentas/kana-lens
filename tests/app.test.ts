@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { startApp, type Engine, type Store } from "../src/app";
 import type { OpenCamera } from "../src/camera";
 import type { Found, ReadPhoto } from "../src/ocr";
+import { TranslationError, type Reason } from "../src/google";
 
 const word = (surface: string, pos = "名詞") => ({
   surface,
@@ -1423,6 +1424,23 @@ describe("translating into Japanese", () => {
     await pause();
     expect(app.root.querySelector("[role=status]")!.textContent).toContain("No Japanese translation");
     expect(app.cards()).toHaveLength(0);
+  });
+
+  const failing = (reason: Reason) => async () => {
+    throw new TranslationError(reason, reason);
+  };
+
+  test("says why the translation could not be made", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const messages: Record<Reason, string> = { offline: "No internet connection", busy: "busy", failed: "not available" };
+    for (const [reason, message] of Object.entries(messages)) {
+      const app = await withTranslators(failing(reason as Reason));
+      choose(app.root, "English");
+      app.type("cat");
+      await pause();
+      expect(app.root.querySelector("[role=status]")!.textContent).toContain(message);
+    }
+    vi.restoreAllMocks();
   });
 
   test("says so when the translation fails", async () => {

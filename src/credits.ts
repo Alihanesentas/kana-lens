@@ -10,13 +10,12 @@ export const CREDITS: Credit[] = [
   { name: "KanjiVG", by: "Ulrich Apel", url: "https://kanjivg.tagaini.net", use: "stroke order" },
   { name: "kuromoji.js", by: "Takuya Asano", url: "https://github.com/takuyaa/kuromoji.js", use: "cutting sentences into words" },
   { name: "MeCab and IPADIC", by: "Taku Kudo and NAIST", url: "https://taku910.github.io/mecab/", use: "the word splitter's dictionary" },
-  { name: "Kokoro", by: "hexgrad, as ONNX by onnx-community", url: "https://huggingface.co/hexgrad/Kokoro-82M", use: "the Japanese voice" },
-  { name: "misaki", by: "hexgrad", url: "https://github.com/hexgrad/misaki", use: "how the voice says Japanese" },
   { name: "Transformers.js", by: "Joshua Lochner (Xenova) and Hugging Face", url: "https://github.com/huggingface/transformers.js", use: "running the translation in the browser" },
-  { name: "ONNX Runtime", by: "Microsoft", url: "https://onnxruntime.ai", use: "running the models" },
+  { name: "ONNX Runtime", by: "Microsoft", url: "https://onnxruntime.ai", use: "running the translation model in the browser" },
   { name: "Tesseract.js", by: "naptha", url: "https://github.com/naptha/tesseract.js", use: "reading photos in the browser" },
   { name: "VOICEVOX", by: "Hiroshiba", url: "https://voicevox.hiroshiba.jp/", use: "the voice in the browser, when it runs" },
-  { name: "ML Kit and CameraX", by: "Google", url: "https://developers.google.com/ml-kit", use: "reading the camera and translating on Android" },
+  { name: "ML Kit and CameraX", by: "Google", url: "https://developers.google.com/ml-kit", use: "reading the camera and translating Japanese on Android" },
+  { name: "Google Translate", by: "Google", url: "https://translate.google.com", use: "English and Turkish into Japanese, and the Japanese voice, online" },
   { name: "Capacitor", by: "Ionic", url: "https://capacitorjs.com", use: "the Android app" },
 ];
 
