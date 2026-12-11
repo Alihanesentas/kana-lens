@@ -92,7 +92,7 @@ The data and libraries it uses keep their own licences. The app thanks the peopl
 | What | Used for | Licence |
 | --- | --- | --- |
 | [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) and [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), Electronic Dictionary Research and Development Group, as JSON by [jmdict-simplified](https://github.com/scriptin/jmdict-simplified) | Word meanings, kanji details | [EDRDG licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0) |
-| [KanjiVG](https://kanjivg.tagaini.net), Ulrich Apel | Stroke order | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| [KanjiVG](https://kanjivg.tagaini.net), Ulrich Apel | Stroke order, and the か of the logo | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | [kuromoji.js](https://github.com/takuyaa/kuromoji.js) with [mecab-ipadic](https://taku910.github.io/mecab/) | Word splitter and its dictionary | Apache-2.0; IPADIC under its own licence, see kuromoji's [NOTICE](https://github.com/takuyaa/kuromoji.js/blob/master/NOTICE.md) |
 | [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) by staka, as [ONNX](https://huggingface.co/Kadonox/fugumt-ja-en-onnx) by Kadonox, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | CC BY-SA 4.0; Transformers.js Apache-2.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |

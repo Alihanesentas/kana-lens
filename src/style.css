@@ -22,26 +22,16 @@ body {
 }
 [lang="ja"] { font-family: "Hiragino Mincho ProN", "Noto Serif CJK JP", "Yu Mincho", serif; }
 
-/* 仮名レンズ: 仮名 (kana) stamped as a name seal, レンズ (lens) written beside it. */
+/* 仮名レンズ: か seen through a lens, whose rim is a round seal; the name written beside it. */
 .logo {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.625rem;
   margin: 0 0 1.25rem;
   font-weight: 400;
 }
-.logo .seal {
-  writing-mode: vertical-rl;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.1em;
-  color: var(--paper);
-  background: var(--seal);
-  padding: 0.3125rem 0.25rem 0.1875rem;
-  border-radius: 3px;
-}
-.logo .name { font-size: 1.5rem; line-height: 1; letter-spacing: 0.08em; }
+.logo .mark { width: 2.5rem; height: 2.5rem; flex: none; }
+.logo .name { font-size: 1.5rem; line-height: 1; letter-spacing: 0.06em; }
 .logo .latin { align-self: flex-end; font-size: 0.6875rem; letter-spacing: 0.12em; color: var(--muted); }
 h2, p, ul { margin: 0.125rem 0; }
 p:empty { margin: 0; }
