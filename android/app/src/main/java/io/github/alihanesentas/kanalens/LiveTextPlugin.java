@@ -2,9 +2,9 @@ package io.github.alihanesentas.kanalens;
 
 import android.Manifest;
 import android.graphics.Bitmap;
+import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
-import android.media.Image;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.Size;
@@ -13,9 +13,7 @@ import android.view.ViewGroup;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import androidx.annotation.OptIn;
 import androidx.camera.core.CameraSelector;
-import androidx.camera.core.ExperimentalGetImage;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
 import androidx.camera.core.Preview;
@@ -35,8 +33,6 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
-import com.google.android.gms.tasks.Task;
-import com.google.android.gms.tasks.Tasks;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
@@ -68,6 +64,8 @@ public class LiveTextPlugin extends Plugin {
     private TextRecognizer recognizer;
     private ExecutorService worker;
     private volatile boolean reading;
+    // A picture is being read; the camera's newer pictures are let go meanwhile.
+    private volatile boolean busy;
     private long lastReading;
     // The upright size of the pictures being read, in their own pixels.
     private volatile int pictureWidth;
@@ -250,52 +248,78 @@ public class LiveTextPlugin extends Plugin {
     }
 
     // ML Kit looks for text of the size print usually has. Letters that fill much of the picture,
-    // as on a T-shirt or a shop sign seen up close, it finds only in a smaller copy, so each picture
-    // is also read this many times smaller.
+    // as on a T-shirt or a shop sign seen up close, it finds only in a smaller copy. That copy is
+    // read too when the picture itself showed little text: a page of print does not need it, and
+    // reading it there took a third longer.
     private static final int SHRINK = 4;
+    private static final int LITTLE_TEXT = 4;
 
-    @OptIn(markerClass = ExperimentalGetImage.class)
+    // Only the part of the picture shown on the screen is read: the rest would be left out anyway,
+    // and reading it took ML Kit twice as long, a second or two for a page of a book.
     private void read(ImageProxy picture) {
-        Image image = picture.getImage();
         long now = SystemClock.elapsedRealtime();
-        if (!reading || image == null || now - lastReading < REST_MS) {
+        if (!reading || busy || now - lastReading < REST_MS) {
             picture.close();
             return;
         }
-        lastReading = now;
         int rotation = picture.getImageInfo().getRotationDegrees();
         boolean turned = rotation % 180 != 0;
         int width = turned ? picture.getHeight() : picture.getWidth();
         int height = turned ? picture.getWidth() : picture.getHeight();
-        Bitmap small = shrunk(picture);
-        Task<Text> sharp = recognizer.process(InputImage.fromMediaImage(image, rotation));
-        Task<Text> rough = small == null ? Tasks.<Text>forResult(null) : recognizer.process(InputImage.fromBitmap(small, rotation));
-        Tasks.whenAllComplete(sharp, rough).addOnCompleteListener((done) -> {
+        BoxesView shown = boxes;
+        Rect seen = shown != null ? shown.visiblePart(width, height) : new Rect(0, 0, width, height);
+        seen.intersect(0, 0, width, height);
+        Bitmap part;
+        try {
+            part = uprightPart(picture.toBitmap(), rotation, seen);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Could not take the picture's shown part", error);
+            return;
+        } finally {
             picture.close();
-            if (small != null) small.recycle();
-            if (!sharp.isSuccessful()) Log.w(TAG, "Reading failed", sharp.getException());
-            if (!reading || !sharp.isSuccessful()) return;
-            pictureWidth = width;
-            pictureHeight = height;
-            Text large = rough.isSuccessful() ? rough.getResult() : null;
-            send(sharp.getResult(), large, width, height);
+        }
+        busy = true;
+        recognizer.process(InputImage.fromBitmap(part, 0)).addOnCompleteListener(worker, (sharp) -> {
+            if (!sharp.isSuccessful()) {
+                Log.w(TAG, "Reading failed", sharp.getException());
+                part.recycle();
+                done();
+                return;
+            }
+            Text text = sharp.getResult();
+            if (text.getTextBlocks().size() >= LITTLE_TEXT) {
+                part.recycle();
+                send(text, null, seen, width, height);
+                return;
+            }
+            Bitmap small = Bitmap.createScaledBitmap(part, Math.max(1, part.getWidth() / SHRINK), Math.max(1, part.getHeight() / SHRINK), true);
+            if (small != part) part.recycle();
+            recognizer.process(InputImage.fromBitmap(small, 0)).addOnCompleteListener(worker, (rough) -> {
+                small.recycle();
+                send(text, rough.isSuccessful() ? rough.getResult() : null, seen, width, height);
+            });
         });
     }
 
-    private static Bitmap shrunk(ImageProxy picture) {
-        try {
-            Bitmap whole = picture.toBitmap();
-            Bitmap small = Bitmap.createScaledBitmap(whole, whole.getWidth() / SHRINK, whole.getHeight() / SHRINK, true);
-            if (small != whole) whole.recycle();
-            return small;
-        } catch (RuntimeException error) {
-            Log.w(TAG, "Could not make the smaller copy", error);
-            return null;
-        }
+    private void done() {
+        lastReading = SystemClock.elapsedRealtime();
+        busy = false;
     }
 
-    private static Rect grown(Rect box, int times) {
-        return new Rect(box.left * times, box.top * times, box.right * times, box.bottom * times);
+    // The part of the camera's picture, turned upright, as it is shown.
+    private static Bitmap uprightPart(Bitmap whole, int rotation, Rect part) {
+        Matrix turn = new Matrix();
+        turn.postRotate(rotation);
+        Bitmap upright = Bitmap.createBitmap(whole, 0, 0, whole.getWidth(), whole.getHeight(), turn, false);
+        if (upright != whole) whole.recycle();
+        Bitmap cut = Bitmap.createBitmap(upright, part.left, part.top, part.width(), part.height());
+        if (cut != upright) upright.recycle();
+        return cut;
+    }
+
+    // A box found in the part read, in the pixels of the whole picture.
+    private static Rect placed(Rect box, int times, Rect part) {
+        return new Rect(box.left * times + part.left, box.top * times + part.top, box.right * times + part.left, box.bottom * times + part.top);
     }
 
     // A block of text with its box in the pixels of the whole picture.
@@ -304,24 +328,27 @@ public class LiveTextPlugin extends Plugin {
         final Rect box;
         final int times;
 
-        Found(Text.TextBlock block, int times) {
+        Found(Text.TextBlock block, int times, Rect part) {
             this.block = block;
-            this.box = grown(block.getBoundingBox(), times);
+            this.box = placed(block.getBoundingBox(), times, part);
             this.times = times;
         }
     }
 
     // Hands the page the blocks of text that can be seen on the screen, top to bottom:
     // those read in the whole picture, and the large ones found only in the smaller copy.
-    private void send(Text text, Text large, int width, int height) {
-        Rect seen = boxes != null ? boxes.visiblePart(width, height) : new Rect(0, 0, width, height);
+    private void send(Text text, Text large, Rect seen, int width, int height) {
+        done();
+        if (!reading) return;
+        pictureWidth = width;
+        pictureHeight = height;
         List<Found> found = new ArrayList<>();
-        for (Text.TextBlock block : text.getTextBlocks()) if (block.getBoundingBox() != null) found.add(new Found(block, 1));
+        for (Text.TextBlock block : text.getTextBlocks()) if (block.getBoundingBox() != null) found.add(new Found(block, 1, seen));
         int sharp = found.size();
         if (large != null) {
             for (Text.TextBlock block : large.getTextBlocks()) {
                 if (block.getBoundingBox() == null) continue;
-                Found big = new Found(block, SHRINK);
+                Found big = new Found(block, SHRINK, seen);
                 boolean known = false;
                 for (int i = 0; i < sharp; i++) known |= Rect.intersects(found.get(i).box, big.box);
                 if (known) continue;
@@ -337,7 +364,7 @@ public class LiveTextPlugin extends Plugin {
             for (Text.Line line : one.block.getLines()) {
                 for (Text.Element element : line.getElements()) {
                     Rect place = element.getBoundingBox();
-                    if (place != null) words.put(item(element.getText(), grown(place, one.times)));
+                    if (place != null) words.put(item(element.getText(), placed(place, one.times, seen)));
                 }
             }
             JSObject item = item(one.block.getText(), one.box);
