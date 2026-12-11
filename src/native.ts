@@ -11,7 +11,7 @@ type Translator = {
 };
 
 // The languages as ML Kit names them.
-export const Language = { Japanese: "ja", English: "en", Turkish: "tr" } as const;
+export const Language = { Japanese: "ja", English: "en" } as const;
 export type Language = (typeof Language)[keyof typeof Language];
 
 // English is built into ML Kit; any other language is downloaded the first time.

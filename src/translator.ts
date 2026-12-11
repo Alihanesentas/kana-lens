@@ -67,7 +67,7 @@ export function createTranslator(load: () => Promise<Translate>, needed = hasJap
 // The models run in a worker, so that typing and the cards never freeze, even while one loads.
 // The worker also says how far a model has loaded; `loading` hands that on, starting with the
 // news so far, so a page that asks late still learns that a model is on its way.
-export type Pair = "ja>en" | "en>ja" | "tr>en" | "tr>ja";
+export type Pair = "ja>en" | "en>ja";
 export type LoadingNews = (listener: (loading: Loading | null) => void) => void;
 
 export function translationWorker(create: () => WorkerLike): { between: (pair: Pair) => Translate; loading: LoadingNews } {

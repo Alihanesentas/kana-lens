@@ -108,7 +108,7 @@ textarea {
   border-radius: 999px;
 }
 .recent button:hover { border-color: var(--muted); }
-/* Dictionary words for English or Turkish typed in the box. */
+/* Dictionary words for English typed in the box. */
 /* How far the translation model has loaded, the first time it is downloaded. */
 .model-loading { margin-top: 0.75rem; }
 .model-loading p { margin: 0 0 0.375rem; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }

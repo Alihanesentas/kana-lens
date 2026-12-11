@@ -1298,14 +1298,13 @@ describe("translating into Japanese", () => {
 
   async function withTranslators(
     en: (text: string) => Promise<string>,
-    tr = en,
     readPhoto?: ReadPhoto,
     store?: Store,
-    { find, toEnglish, translationLoading }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string>; translationLoading?: LoadingNews } = {},
+    { find, translationLoading }: { find?: Engine["find"]; translationLoading?: LoadingNews } = {},
   ) {
     const root = document.createElement("div");
     const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
-    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, translationLoading, readPhoto, openCamera: camera, store });
+    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en }, translationLoading, readPhoto, openCamera: camera, store });
     const type = (text: string) => {
       const input = root.querySelector("textarea")!;
       input.value = text;
@@ -1320,9 +1319,9 @@ describe("translating into Japanese", () => {
     expect(app.root.querySelector(".from")).toBeNull();
   });
 
-  test("offers Japanese, English and Turkish, starting with Japanese", async () => {
+  test("offers Japanese and English, starting with Japanese", async () => {
     const app = await withTranslators(async () => "");
-    expect(choices(app.root)).toEqual(["日本語", "English", "Türkçe"]);
+    expect(choices(app.root)).toEqual(["日本語", "English"]);
     expect(chosen(app.root)).toBe("日本語");
   });
 
@@ -1337,18 +1336,6 @@ describe("translating into Japanese", () => {
     expect(en).toHaveBeenCalledWith("I like cats");
     expect(app.cards()).toHaveLength(2);
     expect(app.root.querySelector(".sentence")!.textContent).toContain("猫");
-  });
-
-  test("uses the Turkish translator for Turkish", async () => {
-    const en = vi.fn(async () => "犬");
-    const tr = vi.fn(async () => "猫");
-    const app = await withTranslators(en, tr);
-    choose(app.root, "Türkçe");
-    app.type("kedi");
-    await pause();
-    expect(tr).toHaveBeenCalledWith("kedi");
-    expect(en).not.toHaveBeenCalled();
-    expect(app.cards()).toHaveLength(1);
   });
 
   test("waits until typing stops", async () => {
@@ -1382,7 +1369,7 @@ describe("translating into Japanese", () => {
   const found = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".found button")];
 
   test("lists Japanese words for an English word", async () => {
-    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { find });
+    const app = await withTranslators(async () => "猫", undefined, undefined, { find });
     choose(app.root, "English");
     app.type("cat");
     await pause();
@@ -1398,19 +1385,9 @@ describe("translating into Japanese", () => {
     expect(app.cards()).toHaveLength(1);
   });
 
-  test("looks a Turkish word up through English", async () => {
-    const toEnglish = vi.fn(async () => "cat");
-    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { find, toEnglish });
-    choose(app.root, "Türkçe");
-    app.type("kedi");
-    await pause();
-    expect(toEnglish).toHaveBeenCalledWith("kedi");
-    expect(found(app.root)[0]!.textContent).toContain("猫");
-  });
-
   test("still lists words when the sentence translation fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = await withTranslators(async () => Promise.reject(new Error("offline")), undefined, undefined, undefined, { find });
+    const app = await withTranslators(async () => Promise.reject(new Error("offline")), undefined, undefined, { find });
     choose(app.root, "English");
     app.type("cat");
     await pause();
@@ -1427,14 +1404,12 @@ describe("translating into Japanese", () => {
     expect(app.cards()).toHaveLength(0);
   });
 
-  test("loads the model as soon as English or Turkish is chosen", async () => {
+  test("loads the model as soon as English is chosen", async () => {
     const en = Object.assign(vi.fn(async () => "猫"), { load: vi.fn(async () => "") });
-    const tr = Object.assign(vi.fn(async () => "猫"), { load: vi.fn(async () => "") });
-    const app = await withTranslators(en, tr);
+    const app = await withTranslators(en);
     expect(en.load).not.toHaveBeenCalled();
-    choose(app.root, "Türkçe");
-    expect(tr.load).toHaveBeenCalledTimes(1);
-    expect(en.load).not.toHaveBeenCalled();
+    choose(app.root, "English");
+    expect(en.load).toHaveBeenCalledTimes(1);
   });
 
   function loadingNews() {
@@ -1446,7 +1421,7 @@ describe("translating into Japanese", () => {
 
   test("shows how much of the model has been downloaded, and nothing once it is ready", async () => {
     const { translationLoading, tell } = loadingNews();
-    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
+    const app = await withTranslators(async () => "猫", undefined, undefined, { translationLoading });
     choose(app.root, "English");
     expect(bar(app.root).hidden).toBe(true);
     tell({ loaded: 120e6, total: 256e6, downloading: true });
@@ -1461,7 +1436,7 @@ describe("translating into Japanese", () => {
 
   test("shows no sizes before the files have started coming", async () => {
     const { translationLoading, tell } = loadingNews();
-    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
+    const app = await withTranslators(async () => "猫", undefined, undefined, { translationLoading });
     choose(app.root, "English");
     tell({ loaded: 0, total: 0, downloading: true });
     expect(bar(app.root).textContent).toBe("Downloading the translation model, only this once…");
@@ -1470,8 +1445,8 @@ describe("translating into Japanese", () => {
 
   test("says the model is being made ready once all of it is read", async () => {
     const { translationLoading, tell } = loadingNews();
-    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
-    choose(app.root, "Türkçe");
+    const app = await withTranslators(async () => "猫", undefined, undefined, { translationLoading });
+    choose(app.root, "English");
     tell({ loaded: 50, total: 100, downloading: false });
     expect(bar(app.root).textContent).toContain("Loading the translation model");
     tell({ loaded: 100, total: 100, downloading: true });
@@ -1479,9 +1454,9 @@ describe("translating into Japanese", () => {
     expect(bar(app.root).querySelector("progress")!.hasAttribute("value")).toBe(false);
   });
 
-  test("shows the download only while English or Turkish is chosen", async () => {
+  test("shows the download only while English is chosen", async () => {
     const { translationLoading, tell } = loadingNews();
-    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationLoading });
+    const app = await withTranslators(async () => "猫", undefined, undefined, { translationLoading });
     tell({ loaded: 1, total: 100, downloading: true });
     expect(bar(app.root).hidden).toBe(true);
     choose(app.root, "English");
@@ -1513,7 +1488,7 @@ describe("translating into Japanese", () => {
 
   test("switches back to Japanese for a scanned text", async () => {
     const en = vi.fn(async () => "x");
-    const app = await withTranslators(en, en, async () => [{ text: "猫" }]);
+    const app = await withTranslators(en, async () => [{ text: "猫" }]);
     choose(app.root, "English");
     [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Scan with camera")!.click();
     await pause();
@@ -1525,7 +1500,7 @@ describe("translating into Japanese", () => {
   test("keeps the Japanese text among the recent texts", async () => {
     const data = new Map<string, string>();
     const store: Store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
-    const app = await withTranslators(async () => "猫 好き", undefined, undefined, store);
+    const app = await withTranslators(async () => "猫 好き", undefined, store);
     choose(app.root, "English");
     app.type("I like cats");
     await pause();

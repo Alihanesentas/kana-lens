@@ -5,7 +5,7 @@ import { CREDITS, credits } from "../src/credits";
 describe("the thanks at the bottom of the page", () => {
   test("names the people and projects the app is built on", () => {
     const text = credits().textContent!;
-    for (const name of ["staka", "Kadonox", "Jim Breen", "scriptin", "Ulrich Apel", "Takuya Asano", "Taku Kudo", "Joshua Lochner", "hexgrad", "naptha", "Helsinki-NLP"]) {
+    for (const name of ["staka", "Kadonox", "Jim Breen", "scriptin", "Ulrich Apel", "Takuya Asano", "Taku Kudo", "Joshua Lochner", "hexgrad", "naptha"]) {
       expect(text).toContain(name);
     }
   });

@@ -19,20 +19,17 @@ import type { Word } from "./words";
 export type { Engine } from "./cards";
 export type { Store } from "./saved";
 
-export type Language = "ja" | "en" | "tr";
+export type Language = "ja" | "en";
 
 const LANGUAGES: { code: Language; name: string; placeholder: string }[] = [
   { code: "ja", name: "日本語", placeholder: "日本語を入力 / Type Japanese text" },
   { code: "en", name: "English", placeholder: "Type English to see it in Japanese" },
-  { code: "tr", name: "Türkçe", placeholder: "Japoncasını görmek için Türkçe yazın" },
 ];
 
 export type Options = {
   translate?: Translate;
-  // Translators from English and Turkish into Japanese. Without them only Japanese is read.
+  // The translator from English into Japanese. Without it only Japanese is read.
   toJapanese?: Partial<Record<Exclude<Language, "ja">, Translate>>;
-  // Turkish into English, to look Turkish words up in the English meanings of the dictionary.
-  toEnglish?: Translate;
   // How far the models of those translators have loaded, shown while one is on its way.
   translationLoading?: LoadingNews;
   readPhoto?: ReadPhoto;
@@ -48,7 +45,7 @@ export type Options = {
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, toEnglish, translationLoading, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
+  { translate, toJapanese, translationLoading, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -210,7 +207,7 @@ export async function startApp(
     return [...new Set(said)];
   }
 
-  // English or Turkish is turned into Japanese once typing pauses; an answer for older text is dropped.
+  // English is turned into Japanese once typing pauses; an answer for older text is dropped.
   let asked = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   // Dictionary words for what was typed, each opening as Japanese when chosen.
@@ -231,10 +228,8 @@ export async function startApp(
     found.append(element("p", `Japanese words for “${english}”`, "label"), list);
   }
 
-  async function lookUp(text: string, mine: number) {
-    if (!engine.find) return;
-    const english = from === "tr" ? await toEnglish?.(text).catch((error) => console.error(error)) : text;
-    if (mine === asked && english) showFound(english.trim(), engine.find(english));
+  function lookUp(english: string) {
+    if (engine.find) showFound(english, engine.find(english));
   }
 
   async function translateInto(text: string, into: Translate, mine: number) {
@@ -258,7 +253,10 @@ export async function startApp(
     found.replaceChildren();
     status.textContent = text ? "Translating into Japanese…" : "";
     if (!text) return;
-    waiting = setTimeout(() => void Promise.all([lookUp(text, mine), translateInto(text, into, mine)]), 600);
+    waiting = setTimeout(() => {
+      lookUp(text);
+      void translateInto(text, into, mine);
+    }, 600);
   }
 
   input.addEventListener("input", () => {

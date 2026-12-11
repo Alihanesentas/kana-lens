@@ -5,7 +5,6 @@ type Credit = { name: string; by: string; url: string; use: string };
 
 export const CREDITS: Credit[] = [
   { name: "FuguMT", by: "staka, made ready for the browser by Kadonox", url: "https://huggingface.co/staka/fugumt-ja-en", use: "translation between Japanese and English" },
-  { name: "OPUS-MT", by: "Jörg Tiedemann and Helsinki-NLP, as ONNX by Xenova", url: "https://huggingface.co/Helsinki-NLP/opus-mt-tr-en", use: "translation from Turkish" },
   { name: "JMdict and KANJIDIC2", by: "Jim Breen and the EDRDG", url: "https://www.edrdg.org/", use: "word meanings and kanji" },
   { name: "jmdict-simplified", by: "scriptin", url: "https://github.com/scriptin/jmdict-simplified", use: "the dictionaries as JSON" },
   { name: "KanjiVG", by: "Ulrich Apel", url: "https://kanjivg.tagaini.net", use: "stroke order" },

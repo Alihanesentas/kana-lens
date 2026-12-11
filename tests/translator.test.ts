@@ -99,9 +99,9 @@ describe("the translator in a worker", () => {
   test("asks for the languages of each translator", async () => {
     const { create, sent } = fake();
     const worker = translationWorker(create);
-    void worker.between("tr>ja")("kedi");
+    void worker.between("ja>en")("猫");
     void worker.between("en>ja")("cat");
-    expect(sent.map(({ text, pair }) => [text, pair])).toEqual([["kedi", "tr>ja"], ["cat", "en>ja"]]);
+    expect(sent.map(({ text, pair }) => [text, pair])).toEqual([["猫", "ja>en"], ["cat", "en>ja"]]);
     expect(create).toHaveBeenCalledTimes(1);
   });
 

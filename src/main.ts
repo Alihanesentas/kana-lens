@@ -16,14 +16,13 @@ import { translationWorker } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
 
-// FuguMT and opus-mt turn English and Turkish into Japanese, in a worker; ML Kit got sentences in another
-// order wrong. On Android the worker downloads them the first time (see translate-worker.ts).
+// FuguMT turns English into Japanese, in a worker; ML Kit got sentences in another order wrong.
+// On Android the worker downloads it the first time (see translate-worker.ts).
 const native = isNative();
 const startWorker = () =>
   new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module", name: native ? "remote" : "local" });
 const intoJapanese = translationWorker(startWorker);
-const toJapanese = { en: intoJapanese.between("en>ja"), tr: intoJapanese.between("tr>ja") };
-const toEnglish = intoJapanese.between("tr>en");
+const toJapanese = { en: intoJapanese.between("en>ja") };
 // Japanese into English has a worker of its own, so the cards never wait behind a sentence typed in English.
 // On Android ML Kit still does it, which needs no download.
 const translate = native ? translateWithMlKit() : translationWorker(startWorker).between("ja>en");
@@ -95,4 +94,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
   return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
-}, { translate, toJapanese, toEnglish, translationLoading: intoJapanese.loading, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });
+}, { translate, toJapanese, translationLoading: intoJapanese.loading, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });

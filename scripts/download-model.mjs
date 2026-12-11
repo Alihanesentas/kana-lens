@@ -5,10 +5,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { gunzipSync } from "node:zlib";
 
-// FuguMT by staka, made ready for Transformers.js by Kadonox (CC BY-SA 4.0), for Japanese and English,
-// and opus-mt by Helsinki-NLP (Apache-2.0), as ONNX by Xenova, for Turkish into English. The Android app
-// downloads the last two itself the first time (see translate-worker.ts).
-const MODELS = ["Kadonox/fugumt-ja-en-onnx", "Kadonox/fugumt-en-ja-onnx", "Xenova/opus-mt-tr-en"];
+// FuguMT by staka, made ready for Transformers.js by Kadonox (CC BY-SA 4.0), both ways between Japanese
+// and English. The Android app downloads the English one itself the first time (see translate-worker.ts).
+const MODELS = ["Kadonox/fugumt-ja-en-onnx", "Kadonox/fugumt-en-ja-onnx"];
 const FILES = [
   "config.json",
   "generation_config.json",
@@ -31,8 +30,8 @@ for (const model of MODELS) {
     renameSync(`${target}.part`, target);
   }
 }
-// The model used before, opus-mt for Japanese, translated less well and is no longer read.
-rmSync("public/models/Xenova/opus-mt-ja-en", { recursive: true, force: true });
+// The opus-mt models used before translated less well and are no longer read.
+rmSync("public/models/Xenova", { recursive: true, force: true });
 console.log("The translation models are ready.");
 
 // The photo reader's files, also served by the app: its own server is far faster than a CDN.

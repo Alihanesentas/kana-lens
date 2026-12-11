@@ -16,12 +16,18 @@ env.localModelPath = "/models/";
 env.useBrowserCache = remote;
 env.backends.onnx.wasm!.wasmPaths = { mjs: runtimeCode, wasm: runtimeBinary };
 
-// FuguMT by staka for Japanese and English, made ready for Transformers.js by Kadonox. Turkish goes
-// through English with opus-mt by Helsinki-NLP, as no small model turns it into Japanese directly.
+// FuguMT by staka, made ready for Transformers.js by Kadonox.
 const JA_EN = "Kadonox/fugumt-ja-en-onnx";
 const EN_JA = "Kadonox/fugumt-en-ja-onnx";
-const TR_EN = "Xenova/opus-mt-tr-en";
 const DECODER = "onnx/decoder_model_merged_quantized.onnx";
+
+// Turkish went through English with opus-mt, which lost the meaning; the phones that downloaded it
+// get its 117 MB back. This can go once no phone has it any more.
+if (remote) {
+  void caches.open(env.cacheKey).then(async (cache) => {
+    for (const request of await cache.keys()) if (request.url.includes("/opus-mt-tr-en/")) await cache.delete(request);
+  });
+}
 
 const loading = loadingReport((state) => self.postMessage({ loading: state }));
 
@@ -60,12 +66,6 @@ const every = () => true;
 const translators: Record<Pair, Translate> = {
   "ja>en": createTranslator(() => model(JA_EN)),
   "en>ja": createTranslator(() => model(EN_JA), every),
-  "tr>en": createTranslator(() => model(TR_EN), every),
-  // Both models load at once, so the bar fills once instead of twice.
-  "tr>ja": createTranslator(async () => {
-    await Promise.all([model(TR_EN), model(EN_JA)]);
-    return async (text) => translators["en>ja"](await translators["tr>en"](text));
-  }, every),
 };
 
 // One translation at a time: the model cannot run two at once.
