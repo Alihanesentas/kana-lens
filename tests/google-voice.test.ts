@@ -17,11 +17,14 @@ describe("Google's voice", () => {
   });
 
   test("says a long text in pieces, one after another", async () => {
-    const get = vi.fn<GetAudio>(async (url) => new Blob([new URL(url).searchParams.get("q")!.slice(0, 2)]));
+    const get = vi.fn<GetAudio>(async (url) => new Blob([`[${new URL(url).searchParams.get("q")}]`]));
     const text = "猫が好きです。".repeat(30) + "犬も好きです。".repeat(30);
     const sound = await googleVoice(get)(text);
-    expect(get.mock.calls.length).toBeGreaterThan(1);
-    expect(await sound.text()).toMatch(/^猫が.*犬も$/);
+    const said = pieces(text);
+    expect(said.length).toBeGreaterThan(2);
+    expect(get).toHaveBeenCalledTimes(said.length);
+    expect(await sound.text()).toBe(said.map((piece) => `[${piece}]`).join(""));
+    expect(said.join("")).toBe(text);
   });
 
   test("passes the signal on, so a sound no longer wanted can be stopped", async () => {

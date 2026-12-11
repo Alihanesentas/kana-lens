@@ -1,6 +1,7 @@
 // The Japanese voice: Google Translate's, over the internet, at the address its own pages use, which
 // needs no key. Google answers it only without a Referer, which a page always sends, so on Android
 // the phone asks for the sound itself (native.ts) and in the browser our server does (vite.config.ts).
+import { WAIT_MS } from "./google";
 import type { Synthesize } from "./speech";
 
 // Gets the sound at the address, as Google's MP3.
@@ -46,7 +47,12 @@ export function googleVoice(get: GetAudio): Synthesize {
 
 // In the browser the sound comes through our server, which leaves the Referer out.
 export const audioThroughServer: GetAudio = async (url, signal) => {
-  const response = await fetch(url.replace(ADDRESS, "/google-speech"), { signal, referrerPolicy: "no-referrer" });
+  // A request that stalls is given up, so the words asked for after it are not kept waiting.
+  const wait = AbortSignal.timeout(WAIT_MS);
+  const response = await fetch(url.replace(ADDRESS, "/google-speech"), {
+    signal: signal ? AbortSignal.any([signal, wait]) : wait,
+    referrerPolicy: "no-referrer",
+  });
   if (!response.ok) throw new Error(`Google's voice answered ${response.status}`);
   return response.blob();
 };

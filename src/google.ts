@@ -19,6 +19,9 @@ const ADDRESS = "https://translate.googleapis.com/translate_a/single";
 // How many translated texts are kept.
 const REMEMBERED = 200;
 
+// A request that stalls is given up after this long, so the page can say so.
+export const WAIT_MS = 10_000;
+
 // The answer holds the translation in pieces, one for each sentence: [[["猫です。", "It is a cat.", …], …], …].
 function joined(answer: unknown): string | undefined {
   const pieces = Array.isArray(answer) ? answer[0] : undefined;
@@ -34,8 +37,13 @@ export function google(from: "en" | "tr", to: "ja" | "en", request: typeof fetch
     let response: Response;
     try {
       // The text goes in the body, where a long one still fits.
-      response = await request(`${ADDRESS}?${query}`, { method: "POST", body: new URLSearchParams({ q: text }) });
+      response = await request(`${ADDRESS}?${query}`, {
+        method: "POST",
+        body: new URLSearchParams({ q: text }),
+        signal: AbortSignal.timeout(WAIT_MS),
+      });
     } catch (error) {
+      if ((error as Error).name === "TimeoutError") throw new TranslationError("busy", "Google Translate did not answer in time");
       throw new TranslationError("offline", `Google Translate could not be reached: ${error}`);
     }
     if (response.status === 429) throw new TranslationError("busy", "Google Translate is busy");

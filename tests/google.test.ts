@@ -13,6 +13,7 @@ describe("translating with Google Translate", () => {
     expect(sent.origin + sent.pathname).toBe("https://translate.googleapis.com/translate_a/single");
     expect(Object.fromEntries(sent.searchParams)).toEqual({ client: "gtx", sl: "en", tl: "ja", dt: "t" });
     expect(init!.method).toBe("POST");
+    expect(init!.signal).toBeInstanceOf(AbortSignal);
     expect((init!.body as URLSearchParams).get("q")).toBe("I like cats.");
   });
 
@@ -30,8 +31,8 @@ describe("translating with Google Translate", () => {
   test("asks only once for a text it has already translated", async () => {
     const request = vi.fn<typeof fetch>(async () => answer(["猫", "cat"]));
     const translate = google("en", "ja", request);
-    await translate("cat");
-    await translate(" cat ");
+    expect(await translate("cat")).toBe("猫");
+    expect(await translate(" cat ")).toBe("猫");
     expect(request).toHaveBeenCalledTimes(1);
   });
 
@@ -59,6 +60,7 @@ describe("translating with Google Translate", () => {
 
   test("says why it failed", async () => {
     expect(await reason(async () => Promise.reject(new TypeError("Failed to fetch")))).toBe("offline");
+    expect(await reason(async () => Promise.reject(new DOMException("timed out", "TimeoutError")))).toBe("busy");
     expect(await reason(async () => new Response("", { status: 429 }))).toBe("busy");
     expect(await reason(async () => new Response("", { status: 500 }))).toBe("failed");
     expect(await reason(async () => new Response("<html>", { status: 200 }))).toBe("failed");

@@ -3,6 +3,7 @@ import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import type { SaveFile } from "./files";
 import type { LiveText as LiveTextPlugin } from "./scanner";
 import type { GetAudio } from "./google-voice";
+import { WAIT_MS } from "./google";
 import { createTranslator, type Translate } from "./translator";
 
 type Translator = {
@@ -43,7 +44,15 @@ export function androidFiles(plugin: FilePlugin): SaveFile {
 export const audioOnPhone: GetAudio = async (url) => {
   // Without the WebView's own name the request goes out as Android's "Dalvik", which Google turns away.
   const headers = { "User-Agent": navigator.userAgent };
-  const { status, data } = await CapacitorHttp.request({ url, method: "GET", headers, responseType: "blob" });
+  // A request that stalls is given up, so the words asked for after it are not kept waiting.
+  const { status, data } = await CapacitorHttp.request({
+    url,
+    method: "GET",
+    headers,
+    responseType: "blob",
+    connectTimeout: WAIT_MS,
+    readTimeout: WAIT_MS,
+  });
   if (status !== 200 || typeof data !== "string") throw new Error(`Google's voice answered ${status}`);
   return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: "audio/mpeg" });
 };
