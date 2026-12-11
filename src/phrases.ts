@@ -38,7 +38,9 @@ function roleOf(words: Word[]): string | undefined {
   // 見に行く: に after a verb is what one goes or comes to do.
   if (last?.base === "に" && words[0]!.pos === "動詞") return "purpose (to)";
   if (last && ROLES[last.base]) return ROLES[last.base];
-  const head = words.find((w) => w.pos !== "接頭詞")!;
+  const head = words.find((w) => w.pos !== "接頭詞");
+  // A prefix the text ends on has no word to attach to.
+  if (!head) return "prefix";
   if (head.pos === "動詞" || head.pos === "形容詞") return "predicate";
   // A noun with だ or です is what the sentence says the subject is.
   if (words.some((w) => w.pos === "助動詞")) return "predicate";

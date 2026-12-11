@@ -16,7 +16,7 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] Build the Android app (needs JDK 21; release builds are signed with a key kept outside the repo)
 - [x] Make the repository public, with a README, screenshots and contributor guides
 - [ ] Publish a release with the APK, once the fixed app has been tried on the phone
-- [ ] Pronunciation on Android: the WebView has no speech voice, so it needs a text-to-speech plugin
+- [x] Pronunciation: a Japanese voice that comes with the app (Kokoro, jf_gongitsune; replaced Piper Plus CSS10, which could not be understood)
 - [ ] Try photo reading and translation on a real phone (finishes step 7). The first try found the dictionary not loading on Android, now fixed
 - [x] Update the README
 - [x] Dark theme, plainer layout and live camera scanning
@@ -32,5 +32,5 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] English and Turkish into Japanese (Android)
 - [x] Dark theme only, and a Japanese logo
 - [x] Merge the `android` branch into `main`
-- [ ] Spaced review: ask only the saved words that are due
-- [ ] Back up and restore saved words
+- [x] Spaced review: ask only the saved words that are due
+- [x] Back up and restore saved words, and save files on Android, where the WebView cannot download them

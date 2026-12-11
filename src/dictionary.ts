@@ -1,3 +1,4 @@
+import { toKatakana } from "./script";
 import type { Word } from "./words";
 
 export type Entry = {
@@ -7,11 +8,6 @@ export type Entry = {
   particle?: string[];
   auxiliary?: string[];
 };
-
-// Readings arrive in katakana while the dictionary mostly uses hiragana.
-function toKatakana(text: string): string {
-  return text.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
-}
 
 export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
   const index = new Map<string, Entry[]>();
@@ -30,6 +26,7 @@ export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
     if (role) {
       found = found.flatMap((e) => (e[role] ? [{ ...e, meanings: e[role] }] : []));
     }
+    // Readings arrive in katakana while the dictionary mostly uses hiragana.
     const matches = (e: Entry) => e.kana.some((k) => toKatakana(k) === word.reading);
     // Sorting is stable, so the other entries keep their dictionary order.
     return [...found].sort((a, b) => Number(matches(b)) - Number(matches(a)));

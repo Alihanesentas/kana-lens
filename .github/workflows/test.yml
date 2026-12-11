@@ -16,4 +16,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx tsc
+      # Type checks and bundles the page, the workers included.
+      - run: npm run build

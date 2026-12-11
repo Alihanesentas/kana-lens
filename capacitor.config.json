@@ -2,5 +2,6 @@
   "appId": "io.github.alihanesentas.kanalens",
   "appName": "Kana Lens",
   "webDir": "dist",
-  "backgroundColor": "#14161a"
+  "backgroundColor": "#14161a",
+  "loggingBehavior": "production"
 }

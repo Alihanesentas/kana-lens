@@ -1,21 +1,5 @@
-export type Speak = (text: string) => void;
-
-// The browser's own Japanese voice; undefined where there is none, such as the Android WebView.
-export function deviceSpeech(): Speak | undefined {
-  if (typeof speechSynthesis === "undefined") return undefined;
-  return (text) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "ja-JP";
-    utterance.rate = 0.9;
-    const voices = speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").startsWith("ja"));
-    // The plain voices sound more natural than the novelty ones listed first on a Mac.
-    const voice = voices.find((v) => /Kyoko|O-ren|Google/.test(v.name)) ?? voices[0];
-    if (voice) utterance.voice = voice;
-    // A new word cuts off the one still being read.
-    speechSynthesis.cancel();
-    speechSynthesis.speak(utterance);
-  };
-}
+// `prepare` is told the words on the screen, so a voice can make their sounds before they are asked for.
+export type Speak = ((text: string) => void) & { prepare?: (texts: string[]) => void };
 
 export type Player = { play: (audio: Blob) => void; stop: () => void };
 
@@ -37,13 +21,98 @@ export function audioPlayer(): Player {
   };
 }
 
+// The signal stops a sound being made ahead when another is asked for.
+export type Synthesize = (text: string, signal?: AbortSignal) => Promise<Blob>;
+
+type Waiting = { text: string; resolve: (sound: Blob) => void; reject: (error: unknown) => void };
+
+// Plays the sound of the text last asked for. The sounds of recent texts are kept, so a word
+// heard again plays at once; `keep` bounds them, so a long session does not fill the memory.
+// `prepare` makes the sounds of words on the screen before they are asked for. Sounds are made
+// one at a time, those asked for first: a word asked for stops the one being made ahead.
+export function rememberedSpeech(
+  synthesize: Synthesize,
+  player: Player,
+  failed: (text: string, error: unknown) => void,
+  keep = 100,
+): Speak & { prepare: (texts: string[]) => void } {
+  const sounds = new Map<string, Promise<Blob>>();
+  const asked: Waiting[] = [];
+  let ahead: string[] = [];
+  let making: { waiting: Waiting; early: boolean; stop: AbortController } | undefined;
+  let latest = 0;
+
+  // The kept sound of the text, put back as the newest, or a new one that waits its turn.
+  function sound(text: string): { sound: Promise<Blob>; waiting?: Waiting } {
+    const kept = sounds.get(text);
+    sounds.delete(text);
+    if (kept) {
+      sounds.set(text, kept);
+      return { sound: kept };
+    }
+    let waiting!: Waiting;
+    const made = new Promise<Blob>((resolve, reject) => (waiting = { text, resolve, reject }));
+    // A failed sound is made again next time.
+    made.catch(() => sounds.get(text) === made && sounds.delete(text));
+    sounds.set(text, made);
+    if (sounds.size > keep) sounds.delete(sounds.keys().next().value!);
+    return { sound: made, waiting };
+  }
+
+  function next() {
+    if (making) return;
+    let waiting = asked.shift();
+    const early = !waiting;
+    if (!waiting) {
+      let text: string | undefined;
+      while ((text = ahead.shift()) !== undefined && sounds.has(text));
+      if (text === undefined) return;
+      waiting = sound(text).waiting!;
+    }
+    const stop = new AbortController();
+    making = { waiting, early, stop };
+    synthesize(waiting.text, stop.signal)
+      .then(waiting.resolve, waiting.reject)
+      .finally(() => {
+        making = undefined;
+        next();
+      });
+  }
+
+  const speak = (text: string) => {
+    const request = ++latest;
+    player.stop();
+    const { sound: made, waiting } = sound(text);
+    if (waiting) {
+      asked.push(waiting);
+      if (making?.early) {
+        // Made again later, before the rest.
+        ahead.unshift(making.waiting.text);
+        making.stop.abort();
+      }
+    } else if (making?.waiting.text === text) {
+      making.early = false;
+    }
+    next();
+    made.then(
+      (audio) => request === latest && player.play(audio),
+      (error) => {
+        console.error(error);
+        if (request === latest) failed(text, error);
+      },
+    );
+  };
+  speak.prepare = (texts: string[]) => {
+    ahead = [...texts];
+    next();
+  };
+  return speak;
+}
+
 type Voicevox = { url: string; speaker: number; player: Player; fetch?: typeof fetch; fallback?: Speak };
 
 // VOICEVOX runs on the computer and makes far more natural Japanese speech than the system voice.
 export function voicevoxSpeech({ url, speaker, player, fetch = globalThis.fetch, fallback }: Voicevox): Speak {
-  const sounds = new Map<string, Promise<Blob>>();
-  let latest = 0;
-
   async function synthesize(text: string): Promise<Blob> {
     const query = await fetch(`${url}/audio_query?text=${encodeURIComponent(text)}&speaker=${speaker}`, { method: "POST" });
     if (!query.ok) throw new Error(`VOICEVOX query failed: ${query.status}`);
@@ -57,24 +126,7 @@ export function voicevoxSpeech({ url, speaker, player, fetch = globalThis.fetch,
     return sound.blob();
   }
 
-  return (text) => {
-    const request = ++latest;
-    player.stop();
-    let sound = sounds.get(text);
-    if (!sound) {
-      sound = synthesize(text);
-      sounds.set(text, sound);
-      // A failed sound is asked for again next time.
-      sound.catch(() => sounds.delete(text));
-    }
-    sound.then(
-      (audio) => request === latest && player.play(audio),
-      (error) => {
-        console.error(error);
-        if (request === latest) fallback?.(text);
-      },
-    );
-  };
+  return rememberedSpeech(synthesize, player, (text) => fallback?.(text));
 }
 
 type Speaker = { name: string; styles: { name: string; id: number }[] };

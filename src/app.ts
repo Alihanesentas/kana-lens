@@ -1,15 +1,19 @@
 import { deviceCamera, type OpenCamera } from "./camera";
 import { card, expandable, type Engine } from "./cards";
 import { action, element } from "./dom";
+import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
 import { savedWords, type Store } from "./saved";
-import { scanner } from "./scanner";
+import { scanner, webSource, type Source } from "./scanner";
+import { hasJapanese } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import { wordClasses } from "./word-class";
+import type { Entry } from "./dictionary";
+import type { Word } from "./words";
 
 export type { Engine } from "./cards";
 export type { Store } from "./saved";
@@ -26,16 +30,22 @@ export type Options = {
   translate?: Translate;
   // Translators from English and Turkish into Japanese. Without them only Japanese is read.
   toJapanese?: Partial<Record<Exclude<Language, "ja">, Translate>>;
+  // Turkish into English, to look Turkish words up in the English meanings of the dictionary.
+  toEnglish?: Translate;
   readPhoto?: ReadPhoto;
   openCamera?: OpenCamera;
+  // The phone's own live camera; without it the browser camera and `readPhoto` are used.
+  live?: Source;
   speak?: Speak;
   store?: Store;
+  // Where exported and backed-up files go; the browser downloads them.
+  saveFile?: SaveFile;
 };
 
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, readPhoto, openCamera = deviceCamera, speak, store }: Options = {},
+  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -43,8 +53,8 @@ export async function startApp(
   input.disabled = true;
   const status = element("p", "Loading dictionary…");
   status.setAttribute("role", "status");
-  const whole = element("div");
-  const results = element("section", "", "cards");
+  const results = element("div", "", "passages");
+  const found = element("div", "", "found");
 
   // The language typed in. Anything but Japanese is turned into Japanese first.
   let from: Language = "ja";
@@ -74,10 +84,13 @@ export async function startApp(
     input.value = text;
     input.dispatchEvent(new Event("input"));
   };
-  const scan = readPhoto && scanner(openCamera, readPhoto, fill);
+  // A box tapped in the viewfinder takes the page to the cards of its text.
+  const go = (i: number) => results.children[i]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const source = live ?? (readPhoto && webSource(openCamera, readPhoto));
+  const scan = source && scanner(source, fill, go);
   const recent = store && recentTexts(store, fill);
   const saved = store && savedWords(store);
-  const savedList = saved && savedPanel(saved, fill, speak);
+  const savedList = saved && savedPanel(saved, fill, saveFile, speak);
   // The chart is built the first time it is opened.
   const chart = document.createElement("details");
   chart.className = "kana";
@@ -86,7 +99,7 @@ export async function startApp(
     if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
   });
   const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
-  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, whole, results);
+  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, found, results);
 
   let engine: Engine;
   try {
@@ -100,63 +113,124 @@ export async function startApp(
   status.textContent = "";
   input.disabled = false;
   scan?.enable();
-  const translation = translate && translator(translate);
+  // One translator for each line, so each keeps its own answer while the others change.
+  const translations: ((text: string) => HTMLElement)[] = [];
   // Hiding the readings lets the reader test themself; the choice outlives each new sentence.
   const furiganaToggle = () => {
     const button = action("Furigana", () => {
-      const hidden = root.classList.toggle("no-furigana");
-      button.setAttribute("aria-pressed", String(!hidden));
+      const shown = !root.classList.toggle("no-furigana");
+      root.querySelectorAll("[data-furigana]").forEach((b) => b.setAttribute("aria-pressed", String(shown)));
     }, "toggle");
+    button.dataset.furigana = "";
     button.setAttribute("aria-pressed", String(!root.classList.contains("no-furigana")));
     return button;
   };
-  // A text is kept once typing pauses, so half-typed words are not.
+
+  // A line of text with its sentence above and its word cards in a row below.
+  function passage(text: string, words: Word[], i: number, count: number): HTMLElement {
+    const node = element("section", "", "passage");
+    if (count > 1) {
+      node.append(element("span", String(i + 1), "number"));
+      node.setAttribute("aria-label", `Text ${i + 1}`);
+    }
+    const translation = translate && (translations[i] ??= translator(translate))(text);
+    const whole = sentence(text, words, { translation, speak, furiganaToggle });
+    const kinds = wordClasses(words);
+    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved), w, engine, speak));
+    const row = element("div", "", "cards");
+    row.append(...cards);
+    node.append(whole, row);
+    link(whole, cards);
+    return node;
+  }
+
+  // Each line is read on its own: a scan puts every text it finds on a line of its own.
   let keeping: ReturnType<typeof setTimeout> | undefined;
   function read(japanese: string) {
-    const words = engine.split(japanese).filter((w) => w.pos !== "記号");
+    const lines = japanese
+      .split("\n")
+      .map((line) => line.trim())
+      .map((line) => ({ line, words: engine.split(line).filter((w) => w.pos !== "記号") }))
+      .filter(({ words }) => words.length > 0);
+    // A text is kept once typing pauses, so half-typed words are not.
     clearTimeout(keeping);
     const text = japanese.trim();
-    if (recent && words.length > 0) keeping = setTimeout(() => recent.keep(text), 1000);
-    const translated = translation?.(words.length > 0 ? text : "");
-    const shown = words.length > 0 ? [sentence(japanese, words, { translation: translated, speak, furiganaToggle })] : [];
-    whole.replaceChildren(...shown);
-    const kinds = wordClasses(words);
-    const cards = words.map((w, i) => expandable(card(w, engine.lookup(w), kinds[i]!, speak, saved), w, engine, speak));
-    results.replaceChildren(...cards);
-    link(whole, cards);
+    if (recent && lines.length > 0) keeping = setTimeout(() => recent.keep(text), 1000);
+    clearTimeout(preparing);
+    if (speak?.prepare && lines.length > 0) preparing = setTimeout(() => speak.prepare?.(toSay(lines.flatMap((l) => l.words))), 1000);
+    translations.slice(lines.length).forEach((translation) => translation(""));
+    results.replaceChildren(...lines.map(({ line, words }, i) => passage(line, words, i, lines.length)));
+  }
+  let preparing: ReturnType<typeof setTimeout> | undefined;
+
+  // The words of the cards as their listen buttons say them, once each. Particles and endings
+  // come last: they are listened to least.
+  function toSay(words: Word[]): string[] {
+    const small = (w: Word) => w.pos === "助詞" || w.pos === "助動詞";
+    const said = [...words.filter((w) => !small(w)), ...words.filter(small)].map((w) => w.spoken ?? w.surface);
+    return [...new Set(said)];
   }
 
   // English or Turkish is turned into Japanese once typing pauses; an answer for older text is dropped.
   let asked = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  // Dictionary words for what was typed, each opening as Japanese when chosen.
+  function showFound(english: string, entries: Entry[]) {
+    found.replaceChildren();
+    if (entries.length === 0) return;
+    const list = element("div", "", "list");
+    for (const entry of entries) {
+      const written = entry.kanji[0] ?? entry.kana[0]!;
+      const button = action("", () => fill(written));
+      const word = element("span", written, "word");
+      word.lang = "ja";
+      const kana = element("span", entry.kanji[0] ? entry.kana[0]! : "", "kana");
+      kana.lang = "ja";
+      button.append(word, kana, element("span", entry.meanings[0]!, "meaning"));
+      list.append(button);
+    }
+    found.append(element("p", `Japanese words for “${english}”`, "label"), list);
+  }
+
+  async function lookUp(text: string, mine: number) {
+    if (!engine.find) return;
+    const english = from === "tr" ? await toEnglish?.(text).catch((error) => console.error(error)) : text;
+    if (mine === asked && english) showFound(english.trim(), engine.find(english));
+  }
+
+  async function translateInto(text: string, into: Translate, mine: number) {
+    try {
+      const japanese = await into(text);
+      if (mine !== asked) return;
+      // ML Kit may hand an unknown word back as it is.
+      const isJapanese = hasJapanese(japanese);
+      status.textContent = isJapanese ? "" : "No Japanese translation found.";
+      if (isJapanese) read(japanese);
+    } catch (error) {
+      console.error(error);
+      if (mine === asked) status.textContent = "Translation into Japanese not available.";
+    }
+  }
+
   function readInJapanese(text: string, into: Translate) {
     const mine = ++asked;
     clearTimeout(waiting);
     read("");
+    found.replaceChildren();
     status.textContent = text ? "Translating into Japanese…" : "";
     if (!text) return;
-    waiting = setTimeout(async () => {
-      try {
-        const japanese = await into(text);
-        if (mine !== asked) return;
-        status.textContent = "";
-        read(japanese);
-      } catch (error) {
-        console.error(error);
-        if (mine === asked) status.textContent = "Translation into Japanese not available.";
-      }
-    }, 600);
+    waiting = setTimeout(() => void Promise.all([lookUp(text, mine), translateInto(text, into, mine)]), 600);
   }
 
   input.addEventListener("input", () => {
     recent?.showFor(input.value);
-    savedList?.showFor(input.value);
     chart.hidden = input.value.trim() !== "";
     const into = from === "ja" ? undefined : toJapanese?.[from];
     if (into) return readInJapanese(input.value.trim(), into);
     asked++;
     clearTimeout(waiting);
     status.textContent = "";
+    found.replaceChildren();
     read(input.value);
   });
 }

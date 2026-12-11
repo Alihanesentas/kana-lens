@@ -1,42 +1,78 @@
 import { startApp } from "./app";
-import { createDictionary } from "./dictionary";
+import { createDictionary, type Entry } from "./dictionary";
+import { credits } from "./credits";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, Language, readWithMlKit, translateWithMlKit } from "./native";
+import { isNative, Language, LiveText, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
-import { audioPlayer, deviceSpeech, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
+import { createReverseDictionary } from "./reverse";
+import { nativeSource } from "./scanner";
+import { audioPlayer, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
+import { bundledVoice, loadKokoro, recordedWords } from "./voice";
+import { workerCalls } from "./worker-calls";
+import { loadOnce } from "./load-once";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
 
 // On Android, ML Kit does the reading and translating; the browser uses the models we serve.
-const translate = isNative()
+const native = isNative();
+const translate = native
   ? translateWithMlKit()
   : workerTranslator(() => new Worker(new URL("./translate-worker.ts", import.meta.url), { type: "module" }));
-const readPhoto = isNative() ? readWithMlKit() : readWithTesseract;
+// On Android the phone shows and reads the camera itself; the browser reads its pictures with Tesseract.
+const live = native ? nativeSource(LiveText) : undefined;
+const readPhoto = native ? undefined : readWithTesseract;
 // Only ML Kit can turn English and Turkish into Japanese; the browser has no model small enough.
-const toJapanese = isNative()
+const toJapanese = native
   ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
   : undefined;
+const toEnglish = native ? translateWithMlKit(Language.Turkish, Language.English) : undefined;
 
-// VOICEVOX speaks when it runs on this computer; otherwise the system voice does.
+// The voice that comes with the app speaks everywhere. In the browser VOICEVOX speaks instead
+// when it runs on this computer, as it sounds more natural still.
 const VOICEVOX = "http://localhost:50021";
-const systemVoice = deviceSpeech();
-const voicevox = isNative() ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
 const player = audioPlayer();
+const voiceNote = document.createElement("p");
+voiceNote.className = "notice";
+voiceNote.setAttribute("role", "status");
+voiceNote.hidden = true;
+document.body.append(voiceNote);
+const thanks = credits();
+document.body.append(thanks);
+const note = (text: string) => {
+  voiceNote.textContent = text;
+  voiceNote.hidden = !text;
+};
+// The word splitter is shared: the app shows the words, the voice reads how each is said.
+const splitter = loadOnce(() => loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))));
+// On Android the phone's own ONNX runtime runs the voice; the browser runs it in a worker.
+const voiceWorker = workerCalls<{ parts: number[][] }, Float32Array>(
+  () => new Worker(new URL("./voice-worker.ts", import.meta.url), { type: "module" }),
+);
+const runVoice = native ? runVoiceOnPhone : (parts: number[][]) => voiceWorker({ parts });
+const bundled = bundledVoice({
+  load: () => loadKokoro(splitter, runVoice, recordedWords("/voice/words")),
+  player,
+  loading: (busy) => note(busy ? "Loading the voice…" : ""),
+  failed: () => {
+    note("The voice could not be loaded.");
+    setTimeout(() => note(""), 4000);
+  },
+});
+const voicevox = native ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
 let speakWithVoicevox: Speak | undefined;
 voicevox.then((voice) => {
   if (!voice) return;
-  speakWithVoicevox = voicevoxSpeech({ url: VOICEVOX, speaker: voice.speaker, player, fallback: systemVoice });
+  speakWithVoicevox = voicevoxSpeech({ url: VOICEVOX, speaker: voice.speaker, player, fallback: bundled });
   const credit = document.createElement("p");
   credit.className = "credit";
   credit.textContent = `Voice: VOICEVOX:${voice.name}`;
-  document.body.append(credit);
+  thanks.prepend(credit);
 });
-const speak: Speak | undefined = isNative()
-  ? undefined
-  : (text) => void voicevox.then(() => (speakWithVoicevox ?? systemVoice)?.(text));
+const speak: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? bundled)(text));
+speak.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? bundled).prepare?.(texts));
 
 // Loads the model while the page opens, so the first sentence does not wait for it.
 translate("猫").catch(console.error);
@@ -48,9 +84,14 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     return response.json();
   };
   const [split, words, kanji] = await Promise.all([
-    loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))),
+    splitter(),
     json("/dictionary.json"),
     json("/kanji.json"),
   ]);
-  return { split, lookup: createDictionary(words), kanji: createKanjiLookup(kanji), strokes: strokeLoader("/strokes") };
-}, { translate, toJapanese, readPhoto, speak, store: localStorage });
+  const findKanji = createKanjiLookup(kanji);
+  // Built on the first search, so that opening the app does not wait for it.
+  let reverse: ((english: string) => Entry[]) | undefined;
+  const find = (english: string) =>
+    (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
+  return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
+}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });

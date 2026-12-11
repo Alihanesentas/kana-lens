@@ -1,12 +1,9 @@
-import { scriptOf } from "./script";
+import { scriptOf, toHiragana } from "./script";
 
 export type Ruby = { text: string; ruby?: string };
 
 // 々 repeats the kanji before it, so it is read like one.
 const isKanji = (char: string) => char === "々" || scriptOf(char) === "kanji";
-
-// Katakana sits 0x60 code points above hiragana.
-export const toHiragana = (text: string) => text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

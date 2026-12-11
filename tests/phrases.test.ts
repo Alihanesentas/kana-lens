@@ -113,4 +113,13 @@ describe("grouping a sentence into phrases", () => {
     const words = [w("食べる", "動詞", "自立"), w("の", "名詞", "非自立"), w("が", "助詞", "格助詞")];
     expect(shown(words)).toEqual([["食べるのが", "subject"]]);
   });
+
+  // A scan can cut a sign after 第, and typing stops after お for a moment.
+  test("keeps a prefix with nothing after it as a phrase of its own", () => {
+    expect(shown([w("第", "接頭詞", "数接続")])).toEqual([["第", "prefix"]]);
+    expect(shown([w("猫", "名詞", "一般"), w("が", "助詞", "格助詞"), w("お", "接頭詞", "名詞接続")])).toEqual([
+      ["猫が", "subject"],
+      ["お", "prefix"],
+    ]);
+  });
 });

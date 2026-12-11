@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +22,21 @@ const serveDictionary: Plugin = {
   configurePreviewServer: (server) => void server.middlewares.use(rawDictionary),
 };
 
+// transformers.js runs on the ONNX runtime it pins. The voice brings a newer one, which npm puts at the
+// top of node_modules, keeping transformers' own copy in its folder. The translation worker must load
+// the files of that copy, or the model does not start.
+const nestedRuntime = here("./node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist");
+const translationRuntime = existsSync(nestedRuntime) ? nestedRuntime : here("./node_modules/onnxruntime-web/dist");
+
 export default defineConfig(({ mode }) => ({
   plugins: [serveDictionary],
-  // Tests run in Node and need the real "path" module.
-  resolve: mode === "test" ? {} : { alias: { path: here("./src/path-shim.ts") } },
+  // The alias looks like a package, which the dev server would bundle and so lose the `?url`.
+  optimizeDeps: { exclude: ["translation-runtime"] },
+  resolve: {
+    alias: {
+      "translation-runtime": translationRuntime,
+      // Tests run in Node and need the real "path" module.
+      ...(mode === "test" ? {} : { path: here("./src/path-shim.ts") }),
+    },
+  },
 }));

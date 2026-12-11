@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { startApp, type Engine, type Store } from "../src/app";
 import type { OpenCamera } from "../src/camera";
+import type { Found, ReadPhoto } from "../src/ocr";
 
 const word = (surface: string, pos = "名詞") => ({
   surface,
@@ -21,7 +22,7 @@ const engine: Engine = {
 async function open(
   load = async () => engine,
   translate?: (text: string) => Promise<string>,
-  readPhoto?: (photo: Blob) => Promise<string>,
+  readPhoto?: ReadPhoto,
   camera?: OpenCamera,
   speak?: (text: string) => void,
   store?: Store,
@@ -107,6 +108,46 @@ describe("the app screen", () => {
     const app = await open();
     app.type("<img>");
     expect(app.root.querySelector("img")).toBeNull();
+  });
+});
+
+describe("texts on separate lines", () => {
+  const passages = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".passage")];
+
+  test("each get their own sentence and row of cards, numbered", async () => {
+    const app = await open();
+    app.type("食べ物 猫\n\n犬");
+    const [first, second] = passages(app.root);
+    expect(passages(app.root)).toHaveLength(2);
+    expect(first!.querySelector(".number")!.textContent).toBe("1");
+    expect(first!.querySelectorAll(".cards article")).toHaveLength(2);
+    expect(second!.querySelector(".number")!.textContent).toBe("2");
+    expect(second!.querySelector(".sentence .original")!.textContent).toBe("犬");
+    expect(second!.querySelectorAll(".cards article")).toHaveLength(1);
+  });
+
+  test("are not numbered when there is only one", async () => {
+    const app = await open();
+    app.type("猫");
+    expect(passages(app.root)).toHaveLength(1);
+    expect(app.root.querySelector(".number")).toBeNull();
+  });
+
+  test("link each sentence to its own cards", async () => {
+    const app = await open();
+    app.type("猫\n犬");
+    const [first, second] = passages(app.root);
+    second!.querySelector<HTMLElement>(".original .w")!.click();
+    expect(second!.querySelector("article")!.classList.contains("flash")).toBe(true);
+    expect(first!.querySelector("article")!.classList.contains("flash")).toBe(false);
+  });
+
+  test("share one furigana switch", async () => {
+    const app = await open();
+    app.type("猫\n犬");
+    const toggles = () => [...app.root.querySelectorAll("button")].filter((b) => b.textContent === "Furigana");
+    toggles()[1]!.click();
+    expect(toggles().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
   });
 });
 
@@ -208,13 +249,11 @@ describe("the kanji of a word", () => {
     expect(parts(app.root)).toHaveLength(2);
   });
 
-  test("are not offered for words without kanji", async () => {
+  test("are shown in order with the kana between them", async () => {
     const app = await withKanji();
-    app.type("ねこ");
-    const card = app.root.querySelector("article")!;
-    expect(card.hasAttribute("aria-expanded")).toBe(false);
-    card.click();
-    expect(parts(app.root)).toEqual([]);
+    app.type("東の京");
+    app.root.querySelector("article")!.click();
+    expect(parts(app.root).map((p) => p![0])).toEqual(["東", "の", "京"]);
   });
 
   test("say so when a character is not in the dictionary", async () => {
@@ -222,6 +261,54 @@ describe("the kanji of a word", () => {
     app.type("東鬱");
     app.root.querySelector("article")!.click();
     expect(parts(app.root)[1]).toContain("No details");
+  });
+});
+
+describe("the kana of a word", () => {
+  const parts = (root: HTMLElement) => [...root.querySelectorAll(".parts li")].map((li) => li.textContent);
+  const opened = async (text: string, speak?: (text: string) => void) => {
+    const app = await open(undefined, undefined, undefined, undefined, speak);
+    app.type(text);
+    app.root.querySelector("article")!.click();
+    return app;
+  };
+
+  test("open on any card, also one without kanji", async () => {
+    const app = await opened("ねこ");
+    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBe("true");
+    const [ne, ko] = parts(app.root);
+    expect(ne).toContain("ね");
+    expect(ne).toContain("ne");
+    expect(ne).toContain("hiragana");
+    expect(ko).toContain("ko");
+  });
+
+  test("keep a small ya, yu or yo with the kana before it", async () => {
+    const app = await opened("きゃく");
+    expect(parts(app.root)).toHaveLength(2);
+    expect(parts(app.root)[0]).toContain("きゃ");
+    expect(parts(app.root)[0]).toContain("kya");
+  });
+
+  test("explain the small tsu and the long vowel mark", async () => {
+    const app = await opened("ロッコー");
+    const [, tsu, , long] = parts(app.root);
+    expect(tsu).toContain("katakana");
+    expect(tsu).toContain("doubles the next consonant");
+    expect(long).toContain("lengthens the vowel before it");
+  });
+
+  test("can be listened to one by one", async () => {
+    const speak = vi.fn();
+    const app = await opened("ねこ", speak);
+    app.root.querySelectorAll<HTMLButtonElement>(".parts button.listen")[1]!.click();
+    expect(speak).toHaveBeenCalledWith("こ");
+  });
+
+  test("leave out what is neither kana nor kanji", async () => {
+    const app = await open();
+    app.type("2");
+    expect(app.root.querySelector("article")!.hasAttribute("aria-expanded")).toBe(false);
   });
 });
 
@@ -250,7 +337,8 @@ describe("the forms of a verb or adjective", () => {
   test("are not offered for a word that does not change", async () => {
     const app = await open(async () => engine2);
     app.type("ねこ");
-    expect(app.root.querySelector("article")!.hasAttribute("aria-expanded")).toBe(false);
+    app.root.querySelector("article")!.click();
+    expect(forms(app.root)).toEqual([]);
   });
 });
 
@@ -484,6 +572,42 @@ describe("furigana and the script mix", () => {
   });
 });
 
+describe("words made ahead", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const withVoice = async () => {
+    const speak = Object.assign(vi.fn(), { prepare: vi.fn() });
+    const app = await open(undefined, undefined, undefined, undefined, speak);
+    return { ...app, speak };
+  };
+
+  test("are the words of the text once typing pauses, those with a meaning of their own first", async () => {
+    const app = await withVoice();
+    app.type("食べ物 た 猫 。");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.speak.prepare).toHaveBeenCalledExactlyOnceWith(["食べ物", "猫", "た"]);
+  });
+
+  test("are not the words of half-typed text", async () => {
+    const app = await withVoice();
+    app.type("食");
+    await vi.advanceTimersByTimeAsync(200);
+    app.type("食べ物");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(app.speak.prepare).toHaveBeenCalledExactlyOnceWith(["食べ物"]);
+  });
+
+  test("are the words as they are said", async () => {
+    const speak = Object.assign(vi.fn(), { prepare: vi.fn() });
+    const said = { ...word("は", "助詞"), reading: "ハ", spoken: "ワ" };
+    const app = await open(async () => ({ split: () => [said], lookup: () => [] }), undefined, undefined, undefined, speak);
+    app.type("は");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(speak.prepare).toHaveBeenCalledWith(["ワ"]);
+  });
+});
+
 describe("recent texts", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
@@ -569,7 +693,7 @@ describe("saved words", () => {
     save(app.root).click();
     expect(save(app.root).getAttribute("aria-pressed")).toBe("true");
     expect(kept(store)).toEqual([{ surface: "食べ物", reading: "食べ物", romaji: "r-食べ物", meaning: "food" }]);
-    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBeNull();
+    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBe("false");
   });
 
   test("are removed with a second press", async () => {
@@ -588,19 +712,41 @@ describe("saved words", () => {
     expect(save(app.root, 1).getAttribute("aria-pressed")).toBe("false");
   });
 
-  test("are listed while the box is empty, newest first", async () => {
+  test("are listed under the text box, newest first, also while reading", async () => {
     const store = memory([{ surface: "猫", reading: "ネコ", romaji: "neko", meaning: "cat" }]);
     const app = await withStore(store);
     app.type("食べ物");
     save(app.root).click();
-    expect(list(app.root)).toEqual([]);
-    app.type("");
     const rows = list(app.root);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain("食べ物");
     expect(rows[0]).toContain("food");
     expect(rows[1]).toContain("neko");
-    expect(app.root.querySelector(".saved .label")!.textContent).toBe("Saved words (2)");
+    expect(app.root.querySelector(".saved summary")!.textContent).toBe("Saved words (2)");
+  });
+
+  test("say where a word went when it is saved", async () => {
+    const app = await withStore(memory());
+    document.body.append(app.root);
+    app.type("食べ物");
+    save(app.root).click();
+    const toast = document.querySelector(".toast")!;
+    expect(toast.textContent).toContain("食べ物 saved to Saved words");
+    const panel = app.root.querySelector<HTMLDetailsElement>(".saved")!;
+    expect(panel.open).toBe(false);
+    [...toast.querySelectorAll("button")].find((b) => b.textContent === "Show")!.click();
+    expect(panel.open).toBe(true);
+    expect(document.querySelector(".toast")).toBeNull();
+    app.root.remove();
+  });
+
+  test("say nothing when a word is taken out", async () => {
+    const app = await withStore(memory([{ surface: "食べ物", reading: "タベモノ", romaji: "tabemono", meaning: "food" }]));
+    document.body.append(app.root);
+    app.type("食べ物");
+    save(app.root).click();
+    expect(document.querySelector(".toast")).toBeNull();
+    app.root.remove();
   });
 
   test("can be removed from the list", async () => {
@@ -670,7 +816,7 @@ describe("reviewing saved words", () => {
     const app = await start();
     expect([...app.root.querySelectorAll(".saved button")].some((b) => b.textContent === "Review")).toBe(true);
     const none = await start([]);
-    expect(none.root.querySelector(".saved")!.textContent).toBe("");
+    expect([...none.root.querySelectorAll(".saved button")].some((b) => b.textContent === "Review")).toBe(false);
   });
 
   test("shows a word and keeps its answer until asked", async () => {
@@ -764,6 +910,93 @@ describe("reviewing saved words", () => {
   });
 });
 
+describe("spaced review", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const NOW = new Date("2026-12-09T09:00:00Z").getTime();
+  const cat = { surface: "猫", reading: "ネコ", romaji: "neko", meaning: "cat" };
+  const dog = { surface: "犬", reading: "イヌ", romaji: "inu", meaning: "dog" };
+  beforeEach(() => void vi.useFakeTimers({ now: NOW }));
+  afterEach(() => void vi.useRealTimers());
+
+  const start = async (saved: unknown[]) => {
+    const data = new Map([["saved", JSON.stringify(saved)]]);
+    const store: Store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+    const app = await open(undefined, undefined, undefined, undefined, undefined, store);
+    const press = (name: string) =>
+      [...app.root.querySelectorAll<HTMLButtonElement>(".saved button")].find((b) => b.textContent === name)!.click();
+    const view = () => app.root.querySelector(".review")?.textContent ?? "";
+    const kept = (surface: string) => JSON.parse(data.get("saved")!).find((w: { surface: string }) => w.surface === surface);
+    return { ...app, press, view, kept };
+  };
+
+  test("asks only the words whose day has come, and says how many there are", async () => {
+    const app = await start([{ ...cat, box: 2, due: NOW + DAY }, dog]);
+    expect(app.root.querySelector(".saved .due")!.textContent).toBe("1 due");
+    app.press("Review");
+    expect(app.view()).toContain("犬");
+    expect(app.view()).toContain("1 left");
+  });
+
+  test("puts a known word off for longer each time", async () => {
+    const app = await start([cat]);
+    app.press("Review");
+    app.press("Show answer");
+    app.press("Got it");
+    expect(app.kept("猫")).toMatchObject({ box: 1, due: NOW + DAY });
+    vi.setSystemTime(NOW + DAY);
+    app.press("Close");
+    app.press("Review");
+    app.press("Show answer");
+    app.press("Got it");
+    expect(app.kept("猫")).toMatchObject({ box: 2, due: NOW + 4 * DAY });
+  });
+
+  test("starts a missed word over and asks it again in the same review", async () => {
+    const app = await start([{ ...cat, box: 4, due: NOW }]);
+    app.press("Review");
+    app.press("Show answer");
+    app.press("Again");
+    expect(app.kept("猫")).toMatchObject({ box: 0, due: NOW });
+    expect(app.view()).toContain("1 left");
+    app.press("Show answer");
+    app.press("Got it");
+    expect(app.kept("猫")).toMatchObject({ box: 1, due: NOW + DAY });
+  });
+
+  test("says when the next word comes up, and can go over all of them anyway", async () => {
+    const app = await start([{ ...cat, box: 1, due: NOW + DAY }, { ...dog, box: 3, due: NOW + 7 * DAY }]);
+    expect(app.root.querySelector(".saved .due")!.textContent).toBe("None due");
+    app.press("Review");
+    expect(app.view()).toContain("Nothing to review now");
+    expect(app.view()).toContain("next word comes up tomorrow");
+    app.press("Review all");
+    expect(app.view()).toContain("猫");
+    expect(app.view()).toContain("2 left");
+  });
+
+  test("keeps the progress of a word only while it is saved", async () => {
+    const app = await start([{ ...cat, box: 3, due: NOW + 7 * DAY }]);
+    app.type("猫");
+    const save = () => app.root.querySelector<HTMLButtonElement>("article button.save")!;
+    save().click();
+    save().click();
+    expect(app.kept("猫").box).toBeUndefined();
+  });
+});
+
+describe("the translation of each line", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  test("is asked for and shown separately", async () => {
+    const app = await open(undefined, async (text) => `en:${text}`);
+    app.type("猫\n犬");
+    await vi.advanceTimersByTimeAsync(1000);
+    const shown = [...app.root.querySelectorAll(".passage .translation")].map((t) => t.textContent);
+    expect(shown).toEqual(["en:猫", "en:犬"]);
+  });
+});
+
 describe("the translation", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
@@ -833,6 +1066,25 @@ describe("the translation", () => {
     expect(translate).toHaveBeenCalledTimes(1);
   });
 
+  test("says the first one takes longer only until the model has answered", async () => {
+    const app = await open(undefined, async () => "x");
+    app.type("猫");
+    expect(shown(app.root)).toBe("Translating… (the first one takes longer)");
+    await pause();
+    app.type("犬");
+    expect(shown(app.root)).toBe("Translating…");
+  });
+
+  test("shows a translation it already knows at once", async () => {
+    const translate = Object.assign(vi.fn(async () => "x"), { known: (text: string) => (text === "猫" ? "A cat." : undefined) });
+    const app = await open(undefined, translate);
+    app.type("猫");
+    expect(shown(app.root)).toBe("A cat.");
+    await pause();
+    expect(shown(app.root)).toBe("A cat.");
+    expect(translate).not.toHaveBeenCalled();
+  });
+
   test("is not requested for empty text", async () => {
     const translate = vi.fn(async () => "x");
     const app = await open(undefined, translate);
@@ -844,128 +1096,191 @@ describe("the translation", () => {
 });
 
 describe("scanning with the camera", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  type Reading = Found[] | Promise<Found[]>;
   const button = (root: HTMLElement, name: string) =>
-    [...root.querySelectorAll("button")].find((b) => b.textContent === name)!;
+    [...root.querySelectorAll("button")].find((b) => b.textContent === name);
   const message = (root: HTMLElement) => root.querySelector(".photo-status")!.textContent;
   const text = (root: HTMLElement) => root.querySelector("textarea")!.value;
   const live = (root: HTMLElement) => !root.querySelector<HTMLElement>(".viewfinder")!.hidden;
-  const settle = () => new Promise((resolve) => setTimeout(resolve));
+  const numbers = (root: HTMLElement) => [...root.querySelectorAll(".boxes .box text")].map((t) => t.textContent);
+  const box = (left: number) => ({ left, top: 10, right: left + 100, bottom: 40 });
+  const next = () => vi.advanceTimersByTimeAsync(400);
 
   const camera = () => {
     const stop = vi.fn();
     const open: OpenCamera = async () => ({ shoot: async () => new Blob(), stop });
     return { open, stop };
   };
-  const withReader = (readPhoto: (photo: Blob) => Promise<string>, open_ = camera().open) =>
-    open(undefined, undefined, readPhoto, open_);
-  const scan = async (root: HTMLElement) => {
-    button(root, "Scan with camera").click();
-    await settle();
-    button(root, "Capture").click();
-    await settle();
-  };
+  // Each reading of the camera gives the next answer; the last one is repeated.
+  async function scanning(answers: Reading[], device = camera()) {
+    let i = 0;
+    const readPhoto = vi.fn(() => {
+      const answer = answers[Math.min(i++, answers.length - 1)]!;
+      return answer instanceof Promise ? answer : Promise.resolve(answer);
+    });
+    const app = await open(undefined, undefined, readPhoto, device.open);
+    // Opens the camera and lets it read twice, as a text is shown once two readings found it.
+    const start = async () => {
+      button(app.root, "Scan with camera")!.click();
+      await vi.advanceTimersByTimeAsync(0);
+      await next();
+    };
+    return { ...app, readPhoto, device, start };
+  }
 
   test("is offered once the dictionary is ready", async () => {
     const root = document.createElement("div");
-    void startApp(root, () => new Promise(() => {}), { readPhoto: async () => "", openCamera: camera().open });
-    expect(button(root, "Scan with camera").disabled).toBe(true);
-    const app = await withReader(async () => "");
-    expect(button(app.root, "Scan with camera").disabled).toBe(false);
-    expect(app.root.querySelector("input[type=file]")).toBeNull();
+    void startApp(root, () => new Promise(() => {}), { readPhoto: async () => [], openCamera: camera().open });
+    expect(button(root, "Scan with camera")!.disabled).toBe(true);
+    const app = await scanning([[]]);
+    expect(button(app.root, "Scan with camera")!.disabled).toBe(false);
   });
 
   test("comes before the text box", async () => {
-    const app = await withReader(async () => "");
-    const first = app.root.querySelector("button, textarea")!;
-    expect(first.textContent).toBe("Scan with camera");
+    const app = await scanning([[]]);
+    expect(app.root.querySelector("button, textarea")!.textContent).toBe("Scan with camera");
   });
 
-  test("puts the cleaned text in the box and turns the camera off", async () => {
-    const device = camera();
-    const app = await withReader(async () => "猫 \n| \n", device.open);
-    await scan(app.root);
+  test("reads what is in view as it goes, without a capture button", async () => {
+    const app = await scanning([[{ text: "猫 \n| \n", box: box(0) }]]);
+    await app.start();
+    expect(button(app.root, "Capture")).toBeUndefined();
     expect(text(app.root)).toBe("猫");
     expect(app.cards()).toHaveLength(1);
-    expect(message(app.root)).toBe("");
-    expect(device.stop).toHaveBeenCalled();
-    expect(live(app.root)).toBe(false);
+    expect(live(app.root)).toBe(true);
   });
 
-  test("can be closed without taking a picture", async () => {
-    const device = camera();
-    const app = await withReader(async () => "猫", device.open);
-    button(app.root, "Scan with camera").click();
-    await settle();
-    expect(live(app.root)).toBe(true);
-    button(app.root, "Close").click();
-    expect(device.stop).toHaveBeenCalled();
+  test("puts each text found on its own line and numbers its box", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }, { text: "Exit", box: box(200) }, { text: "お 知ら せ\n平日", box: box(400) }]]);
+    await app.start();
+    expect(text(app.root)).toBe("猫\nお知らせ平日");
+    expect(app.root.querySelectorAll(".passage")).toHaveLength(2);
+    expect(numbers(app.root)).toEqual(["1", "2"]);
+    const rects = [...app.root.querySelectorAll(".boxes .box > rect:first-child")];
+    expect(rects.map((r) => [r.getAttribute("x"), r.getAttribute("width")])).toEqual([["0", "100"], ["400", "100"]]);
+  });
+
+  test("takes a tapped box to its cards", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }, { text: "犬", box: box(200) }]]);
+    await app.start();
+    const scrolled: Element[] = [];
+    const passages = [...app.root.querySelectorAll<HTMLElement>(".passage")];
+    passages.forEach((p) => (p.scrollIntoView = function (this: Element) { scrolled.push(this); }));
+    app.root.querySelectorAll(".boxes .box")[1]!.dispatchEvent(new Event("click"));
+    expect(scrolled).toEqual([passages[1]]);
+  });
+
+  test("keeps reading, and changes the cards once most of the last readings agree", async () => {
+    const cat = [{ text: "猫", box: box(0) }];
+    const dog = [{ text: "犬", box: box(0) }];
+    const bird = [{ text: "鳥", box: box(0) }];
+    const app = await scanning([cat, cat, dog, bird, bird]);
+    // One reading each step: they come 300 ms apart.
+    const reading = () => vi.advanceTimersByTimeAsync(300);
+    await app.start();
+    expect(app.readPhoto).toHaveBeenCalledTimes(2);
+    expect(text(app.root)).toBe("猫");
+    await reading();
+    expect(numbers(app.root)).toEqual(["1"]);
+    expect(text(app.root)).toBe("猫");
+    await reading();
+    expect(text(app.root)).toBe("猫");
+    await reading();
+    expect(app.readPhoto).toHaveBeenCalledTimes(5);
+    expect(text(app.root)).toBe("鳥");
+  });
+
+  test("keeps the last texts when the camera looks away", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }], [{ text: "猫", box: box(0) }], []]);
+    await app.start();
+    await next();
+    expect(numbers(app.root)).toEqual(["1"]);
+    for (let i = 0; i < 3; i++) await next();
+    expect(text(app.root)).toBe("猫");
+    expect(numbers(app.root)).toEqual([]);
+    expect(message(app.root)).toContain("Point the camera at Japanese text");
+  });
+
+  test("keeps the typed text until Japanese is found", async () => {
+    const app = await scanning([[{ text: "Exit", box: box(0) }]]);
+    app.type("犬");
+    await app.start();
+    await next();
+    expect(text(app.root)).toBe("犬");
+  });
+
+  test("can be paused and resumed", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }]]);
+    await app.start();
+    button(app.root, "Pause")!.click();
+    const calls = app.readPhoto.mock.calls.length;
+    await next();
+    await next();
+    expect(app.readPhoto.mock.calls.length).toBe(calls);
+    expect(numbers(app.root)).toEqual(["1"]);
+    button(app.root, "Resume")!.click();
+    await next();
+    expect(app.readPhoto.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  test("stops reading and turns the camera off when closed", async () => {
+    const app = await scanning([[{ text: "猫", box: box(0) }]]);
+    await app.start();
+    button(app.root, "Close")!.click();
+    const calls = app.readPhoto.mock.calls.length;
+    await next();
+    expect(app.readPhoto.mock.calls.length).toBe(calls);
+    expect(app.device.stop).toHaveBeenCalled();
     expect(live(app.root)).toBe(false);
+    expect(text(app.root)).toBe("猫");
+  });
+
+  test("drops a reading that ends after the camera was closed", async () => {
+    let answer = (_: Found[]) => {};
+    const app = await scanning([new Promise<Found[]>((resolve) => (answer = resolve))]);
+    await app.start();
+    button(app.root, "Close")!.click();
+    answer([{ text: "猫" }]);
+    await next();
+    expect(text(app.root)).toBe("");
   });
 
   test("turns off a camera that starts after being closed", async () => {
     const stop = vi.fn();
     let ready = () => {};
-    const app = await withReader(
-      async () => "",
-      () => new Promise((resolve) => (ready = () => resolve({ shoot: async () => new Blob(), stop }))),
-    );
-    button(app.root, "Scan with camera").click();
-    button(app.root, "Close").click();
+    const slow: OpenCamera = () => new Promise((resolve) => (ready = () => resolve({ shoot: async () => new Blob(), stop })));
+    const app = await scanning([[]], { open: slow, stop });
+    button(app.root, "Scan with camera")!.click();
+    button(app.root, "Close")!.click();
     ready();
-    await settle();
+    await next();
     expect(stop).toHaveBeenCalled();
   });
 
   test("says so when there is no camera", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = await withReader(
-      async () => "",
-      async () => {
-        throw new Error("denied");
-      },
-    );
-    button(app.root, "Scan with camera").click();
-    await settle();
+    const denied: OpenCamera = async () => {
+      throw new Error("denied");
+    };
+    const app = await scanning([[]], { open: denied, stop: vi.fn() });
+    await app.start();
     expect(message(app.root)).toContain("Could not open the camera");
     expect(live(app.root)).toBe(false);
     vi.restoreAllMocks();
   });
 
-  test("says that it is reading", async () => {
-    const app = await withReader(() => new Promise(() => {}));
-    await scan(app.root);
-    expect(message(app.root)).toContain("Reading");
-  });
-
-  test.each([
-    ["no text is found", async () => " | ", "No text found"],
-    [
-      "reading fails",
-      async () => {
-        throw new Error("bad image");
-      },
-      "Could not read",
-    ],
-  ])("keeps the typed text when %s", async (_, readPhoto, expected) => {
+  test("tries again after a failed reading", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = await withReader(readPhoto);
-    app.type("犬");
-    await scan(app.root);
-    expect(message(app.root)).toContain(expected);
-    expect(text(app.root)).toBe("犬");
-    expect(app.cards()).toHaveLength(1);
+    const app = await scanning([Promise.reject(new Error("bad image")), [{ text: "猫", box: box(0) }]]);
+    await app.start();
+    expect(message(app.root)).toContain("Could not read");
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(text(app.root)).toBe("猫");
+    expect(message(app.root)).toBe("");
     vi.restoreAllMocks();
-  });
-
-  test("uses only the newest picture", async () => {
-    const answers: ((value: string) => void)[] = [];
-    const app = await withReader(() => new Promise((resolve) => void answers.push(resolve)));
-    await scan(app.root);
-    await scan(app.root);
-    answers[1]("犬");
-    answers[0]("猫");
-    await settle();
-    expect(text(app.root)).toBe("犬");
   });
 });
 
@@ -979,10 +1294,16 @@ describe("translating into Japanese", () => {
     [...root.querySelectorAll<HTMLButtonElement>(".from button")].find((b) => b.textContent === name)!.click();
   const chosen = (root: HTMLElement) => root.querySelector(".from [aria-pressed=true]")?.textContent;
 
-  async function withTranslators(en: (text: string) => Promise<string>, tr = en, readPhoto?: (photo: Blob) => Promise<string>, store?: Store) {
+  async function withTranslators(
+    en: (text: string) => Promise<string>,
+    tr = en,
+    readPhoto?: ReadPhoto,
+    store?: Store,
+    { find, toEnglish }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string> } = {},
+  ) {
     const root = document.createElement("div");
     const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
-    await startApp(root, async () => engine, { toJapanese: { en, tr }, readPhoto, openCamera: camera, store });
+    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, readPhoto, openCamera: camera, store });
     const type = (text: string) => {
       const input = root.querySelector("textarea")!;
       input.value = text;
@@ -1054,6 +1375,56 @@ describe("translating into Japanese", () => {
     expect(app.root.querySelector(".sentence")!.textContent).not.toContain("猫");
   });
 
+  const cat = { kanji: ["猫"], kana: ["ねこ"], meanings: ["cat (esp. the domestic cat)", "shamisen"] };
+  const find = (english: string) => (english.trim() === "cat" ? [cat] : []);
+  const found = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".found button")];
+
+  test("lists Japanese words for an English word", async () => {
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { find });
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(app.root.querySelector(".found .label")!.textContent).toBe("Japanese words for “cat”");
+    const [first] = found(app.root);
+    expect(first!.textContent).toContain("猫");
+    expect(first!.textContent).toContain("ねこ");
+    expect(first!.textContent).toContain("cat (esp. the domestic cat)");
+    first!.click();
+    expect(chosen(app.root)).toBe("日本語");
+    expect(app.root.querySelector("textarea")!.value).toBe("猫");
+    expect(found(app.root)).toEqual([]);
+    expect(app.cards()).toHaveLength(1);
+  });
+
+  test("looks a Turkish word up through English", async () => {
+    const toEnglish = vi.fn(async () => "cat");
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { find, toEnglish });
+    choose(app.root, "Türkçe");
+    app.type("kedi");
+    await pause();
+    expect(toEnglish).toHaveBeenCalledWith("kedi");
+    expect(found(app.root)[0]!.textContent).toContain("猫");
+  });
+
+  test("still lists words when the sentence translation fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = await withTranslators(async () => Promise.reject(new Error("offline")), undefined, undefined, undefined, { find });
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(found(app.root)).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  test("says so when the translation gives back no Japanese", async () => {
+    const app = await withTranslators(async () => "cat");
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(app.root.querySelector("[role=status]")!.textContent).toContain("No Japanese translation");
+    expect(app.cards()).toHaveLength(0);
+  });
+
   test("says so when the translation fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const app = await withTranslators(async () => {
@@ -1077,11 +1448,9 @@ describe("translating into Japanese", () => {
 
   test("switches back to Japanese for a scanned text", async () => {
     const en = vi.fn(async () => "x");
-    const app = await withTranslators(en, en, async () => "猫");
+    const app = await withTranslators(en, en, async () => [{ text: "猫" }]);
     choose(app.root, "English");
     [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Scan with camera")!.click();
-    await vi.advanceTimersByTimeAsync(0);
-    [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Capture")!.click();
     await pause();
     expect(chosen(app.root)).toBe("日本語");
     expect(en).not.toHaveBeenCalled();
@@ -1097,5 +1466,72 @@ describe("translating into Japanese", () => {
     await pause();
     await pause();
     expect(JSON.parse(data.get("recent")!)).toEqual(["猫 好き"]);
+  });
+});
+
+describe("backing up saved words", () => {
+  const cat = { surface: "猫", reading: "ネコ", romaji: "neko", meaning: "cat", box: 2, due: 1_800_000_000_000 };
+  const dog = { surface: "犬", reading: "イヌ", romaji: "inu", meaning: "dog" };
+
+  const start = async (saved: unknown[]) => {
+    const data = new Map([["saved", JSON.stringify(saved)]]);
+    const store: Store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+    const files: { name: string; text: string; type: string }[] = [];
+    const root = document.createElement("div");
+    document.body.append(root);
+    await startApp(root, async () => engine, { store, saveFile: async (name, text, type) => void files.push({ name, text, type }) });
+    const press = (name: string) =>
+      [...root.querySelectorAll<HTMLButtonElement>(".saved button")].find((b) => b.textContent === name)!.click();
+    const kept = () => JSON.parse(data.get("saved")!);
+    // Hands the page a file as if it had been picked.
+    const pick = async (text: string) => {
+      const input = root.querySelector<HTMLInputElement>(".saved input[type=file]")!;
+      Object.defineProperty(input, "files", { value: [new File([text], "backup.json")], configurable: true });
+      input.dispatchEvent(new Event("change"));
+      await vi.waitFor(() => expect(document.querySelector(".toast")).not.toBeNull());
+      return document.querySelector(".toast")!.textContent;
+    };
+    return { root, press, files, kept, pick };
+  };
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  test("writes the words and how well each is known to a file", async () => {
+    const app = await start([cat, dog]);
+    app.press("Back up");
+    expect(app.files[0]!.name).toBe("kana-lens-backup.json");
+    expect(app.files[0]!.type).toBe("application/json");
+    expect(JSON.parse(app.files[0]!.text)).toEqual({ kanaLens: 1, saved: [cat, dog] });
+  });
+
+  test("exports the Anki file the same way", async () => {
+    const app = await start([dog]);
+    app.press("Export");
+    expect(app.files[0]!.name).toBe("kana-lens-words.txt");
+    expect(app.files[0]!.text).toContain("犬\tいぬ\tinu\tdog");
+  });
+
+  test("can be restored on a new device, where nothing is saved yet", async () => {
+    const app = await start([]);
+    expect(app.root.querySelector<HTMLElement>(".saved")!.hidden).toBe(false);
+    expect(app.root.querySelector(".saved")!.textContent).toContain("Saved words (0)");
+    expect(await app.pick(JSON.stringify({ kanaLens: 1, saved: [cat, dog] }))).toContain("2 words restored");
+    expect(app.kept()).toEqual([cat, dog]);
+    expect(app.root.querySelectorAll(".saved li")).toHaveLength(2);
+  });
+
+  test("adds only the words that are missing and leaves the others as they are", async () => {
+    const known = { ...dog, box: 5, due: 1_900_000_000_000 };
+    const app = await start([known]);
+    expect(await app.pick(JSON.stringify({ kanaLens: 1, saved: [cat, dog] }))).toContain("1 word restored");
+    expect(app.kept()).toEqual([known, cat]);
+  });
+
+  test("turns down a file that is not a backup", async () => {
+    const app = await start([dog]);
+    expect(await app.pick("#separator:tab")).toContain("not a Kana Lens backup");
+    expect(app.kept()).toEqual([dog]);
   });
 });

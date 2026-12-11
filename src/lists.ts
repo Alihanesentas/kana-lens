@@ -1,7 +1,8 @@
-// What stays on the device: recent texts and saved words, with review and export.
+// What stays on the device: recent texts and saved words, with review, export and backup.
 import { action, element, listenButton, withReadings } from "./dom";
-import { toHiragana } from "./furigana";
-import type { SavedWord, SavedWords, Store } from "./saved";
+import type { SaveFile } from "./files";
+import { backup, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
+import { toHiragana } from "./script";
 import type { Speak } from "./speech";
 
 const RECENT = "recent";
@@ -48,24 +49,62 @@ export function recentTexts(store: Store, open: (text: string) => void) {
 }
 
 // A tab-separated file with the header lines Anki reads, one note per word.
-function exportWords(words: SavedWord[]) {
+function ankiFile(words: SavedWord[]): string {
   const clean = (text: string) => text.replace(/[\t\n]+/g, " ");
   const rows = words.map((w) => [w.surface, toHiragana(w.reading), w.romaji, w.meaning].map(clean).join("\t"));
   const header = ["#separator:tab", "#html:false", "#columns:Word\tReading\tRomaji\tMeaning"];
-  const file = new Blob([[...header, ...rows].join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = "kana-lens-words.txt";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href));
+  return [...header, ...rows].join("\n") + "\n";
 }
 
-// Saved words, listed while the box is empty, each with its reading and meaning.
-export function savedPanel(saved: SavedWords, open: (text: string) => void, speak?: Speak) {
-  const node = element("div", "", "saved");
-  let empty = true;
-  // While reviewing: the words still to answer, and whether the answer is showing.
-  let review: { queue: SavedWord[]; revealed: boolean } | undefined;
+// A short message at the bottom of the screen for a few seconds, such as where a saved word went.
+let toastShown: HTMLElement | undefined;
+function toast(text: string, show?: () => void) {
+  toastShown?.remove();
+  const node = element("div", "", "toast");
+  node.setAttribute("role", "status");
+  node.append(element("p", text));
+  if (show) {
+    node.append(action("Show", () => {
+      node.remove();
+      show();
+    }, "toggle"));
+  }
+  document.body.append(node);
+  toastShown = node;
+  setTimeout(() => node.remove(), 4000);
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Saved words, under the text box, each with its reading and meaning.
+export function savedPanel(saved: SavedWords, open: (text: string) => void, saveFile: SaveFile, speak?: Speak) {
+  const node = document.createElement("details");
+  node.className = "saved";
+  const summary = element("summary");
+
+  const keep = (name: string, text: string, type: string) =>
+    saveFile(name, text, type).catch((error) => {
+      console.error(error);
+      toast("The file could not be saved.");
+    });
+  // A backup is read from a file picked by the reader; a new phone starts with nothing saved.
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = ".json,application/json";
+  picker.hidden = true;
+  picker.addEventListener("change", async () => {
+    const file = picker.files?.[0];
+    picker.value = "";
+    if (!file) return;
+    const words = readBackup(await file.text());
+    if (!words) return toast("That file is not a Kana Lens backup.");
+    const added = saved.restore(words);
+    toast(added > 0 ? `${plural(added, "word")} restored.` : "Every word in the backup is already here.");
+  });
+  const restoreButton = () => action("Restore", () => picker.click(), "toggle");
+  // While reviewing: the words still to answer, whether the answer is showing,
+  // and whether the review began with no word due.
+  let review: { queue: SavedWord[]; revealed: boolean; nothingDue?: boolean } | undefined;
 
   function listView(words: SavedWord[]): HTMLElement[] {
     const list = element("ul");
@@ -79,20 +118,41 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
       row.append(name, element("span", word.romaji, "romaji"), element("span", word.meaning, "meaning"), remove);
       list.append(row);
     }
-    const head = element("div", "", "heading");
+    const due = saved.due().length;
     const buttons = element("div", "", "tools");
-    buttons.append(action("Export", () => exportWords(saved.list()), "toggle"), action("Review", startReview, "toggle"));
-    head.append(element("p", `Saved words (${words.length})`, "label"), buttons);
-    return [head, list];
+    buttons.append(
+      element("span", due > 0 ? `${due} due` : "None due", "due"),
+      action("Export", () => void keep("kana-lens-words.txt", ankiFile(saved.list()), "text/plain"), "toggle"),
+      action("Back up", () => void keep("kana-lens-backup.json", backup(saved.list()), "application/json"), "toggle"),
+      restoreButton(),
+      action("Review", () => startReview(false), "toggle"),
+    );
+    buttons.querySelector("button")!.title = "A file for Anki";
+    return [buttons, list];
+  }
+
+  function emptyView(): HTMLElement[] {
+    const buttons = element("div", "", "tools");
+    buttons.append(restoreButton());
+    return [element("p", "Words saved from a card are listed here.", "empty"), buttons];
+  }
+
+  // Tomorrow, or in so many days.
+  function whenNext(): string {
+    const next = saved.next();
+    if (next === undefined) return "";
+    const days = Math.max(1, Math.ceil((next - Date.now()) / (24 * 60 * 60 * 1000)));
+    return days === 1 ? "The next word comes up tomorrow." : `The next word comes up in ${days} days.`;
   }
 
   function reviewView(state: NonNullable<typeof review>): HTMLElement {
-    const next = (again: boolean) => () => {
+    // Saving the answer redraws the panel, so the queue moves on first.
+    const next = (knew: boolean) => () => {
       const [first, ...rest] = state.queue;
       if (!first) return;
-      state.queue = again ? [...rest, first] : rest;
+      state.queue = knew ? rest : [...rest, first];
       state.revealed = false;
-      render();
+      saved.answer(first.surface, knew);
     };
     const view = element("div", "", "review");
     view.setAttribute("aria-live", "polite");
@@ -104,11 +164,16 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
     // 1 and 2 answer like the buttons; Escape leaves.
     view.addEventListener("keydown", (event) => {
       if (event.key === "Escape") close.click();
-      else if (state.revealed && event.key === "1") next(true)();
-      else if (state.revealed && event.key === "2") next(false)();
+      else if (state.revealed && event.key === "1") next(false)();
+      else if (state.revealed && event.key === "2") next(true)();
     });
+    if (!word && state.nothingDue) {
+      const note = element("p", `Nothing to review now. ${whenNext()}`.trim(), "done");
+      view.append(note, action("Review all", () => startReview(true), "primary"), close);
+      return view;
+    }
     if (!word) {
-      view.append(element("p", "All done.", "done"), close);
+      view.append(element("p", `All done. ${whenNext()}`.trim(), "done"), close);
       return view;
     }
     const front = element("p", "", "front");
@@ -128,36 +193,38 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, spea
     const answer = element("div", "", "answer");
     answer.append(element("p", word.romaji, "romaji"), element("p", word.meaning, "meaning"));
     if (speak) answer.append(listenButton(speak, word.reading, `Listen to ${word.surface}`));
-    controls.append(action("Again", next(true)), action("Got it", next(false), "primary"));
+    controls.append(action("Again", next(false)), action("Got it", next(true), "primary"));
     view.append(count, front, answer, controls, close);
     return view;
   }
 
-  function startReview() {
-    review = { queue: [...saved.list()], revealed: false };
+  // Only the words that are due, unless all are asked for.
+  function startReview(all: boolean) {
+    const queue = all ? saved.list() : saved.due();
+    review = { queue: [...queue], revealed: false, nothingDue: queue.length === 0 };
     render();
   }
 
   function render() {
-    node.replaceChildren();
     const words = saved.list();
-    if (!empty) return;
+    summary.textContent = `Saved words (${words.length})`;
+    node.replaceChildren(summary, picker);
     if (review) {
       node.append(reviewView(review));
       // The next answer is one key press away.
       node.querySelector<HTMLButtonElement>(".review button.primary, .review button.close")?.focus({ preventScroll: true });
-    } else if (words.length > 0) node.append(...listView(words));
+    } else node.append(...(words.length > 0 ? listView(words) : emptyView()));
   }
 
-  saved.onChange(render);
+  saved.onChange((added) => {
+    if (added) {
+      toast(`${added.surface} saved to Saved words`, () => {
+        node.open = true;
+        node.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      });
+    }
+    render();
+  });
   render();
-  return {
-    node,
-    showFor(text: string) {
-      empty = text.trim() === "";
-      // Typing ends a review; it starts over from the list.
-      if (!empty) review = undefined;
-      render();
-    },
-  };
+  return { node };
 }
