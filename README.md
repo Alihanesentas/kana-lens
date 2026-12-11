@@ -63,19 +63,21 @@ The project is young: see [PLAN.md](PLAN.md) for what is done and what is next.
 
 ## Build it yourself
 
-You need Node.js 22 or newer.
+You need Node.js 22 or newer, and [ffmpeg](https://ffmpeg.org) with libopus for the recorded words.
 
 ```sh
 npm install
 npm run dictionary   # JMdict and KANJIDIC2
 npm run strokes      # KanjiVG stroke order
 npm run model        # translation model (about 145 MB) and photo reader, for the browser
-npm run voice        # the Japanese voice (about 93 MB)
+npm run voice        # the Japanese voice (about 180 MB), and its recordings of the common words
 npm run dev          # opens the app in the browser
 npm test
 ```
 
 **Android.** `npm run android` copies the app into `android/`. Open that folder in Android Studio, or run `./gradlew assembleDebug` inside it with JDK 21. On the phone, ML Kit reads the camera and translates, so the browser model is left out of the app.
+
+**Recorded words.** `npm run voice` also records the dictionary's common words with the voice, into `public/voice/words`, so they play at once: on a slow phone the voice takes a few seconds for a word. This takes a while the first time; words already recorded are kept.
 
 **Other voice.** The listen buttons use the voice that comes with the app. For a more natural one in the browser, install and open [VOICEVOX](https://voicevox.hiroshiba.jp/) before starting the app in the browser; it is found at `localhost:50021` and used instead. The voice used is named at the bottom of the page, as its terms ask.
 
@@ -97,5 +99,5 @@ The data and libraries it uses keep their own licences. The app thanks the peopl
 | [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) by staka, as [ONNX](https://huggingface.co/Kadonox/fugumt-ja-en-onnx) by Kadonox, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | CC BY-SA 4.0; Transformers.js Apache-2.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
 | [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) | Reading the camera and translating on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX Apache-2.0 |
-| [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) as [8-bit ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) with the jf_gongitsune voice, run by [ONNX Runtime Web](https://onnxruntime.ai); its Japanese sounds follow [misaki](https://github.com/hexgrad/misaki) | The Japanese voice | Apache-2.0; misaki MIT; ONNX Runtime MIT |
+| [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) as [uint8 ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) with the jf_gongitsune voice, run by [ONNX Runtime](https://onnxruntime.ai); its Japanese sounds follow [misaki](https://github.com/hexgrad/misaki) | The Japanese voice | Apache-2.0; misaki MIT; ONNX Runtime MIT |
 | [Capacitor](https://capacitorjs.com) | The Android app | MIT |

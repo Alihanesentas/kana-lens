@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { sentenceSounds } from "../src/phonemes";
-import { bundledVoice, loadKokoro, soundIds } from "../src/voice";
+import { bundledVoice, loadKokoro, recordedWords, soundIds } from "../src/voice";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -238,5 +238,46 @@ describe("words made ahead", () => {
     speak.prepare!(["一"]);
     await settle();
     expect(loading).not.toHaveBeenCalled();
+  });
+});
+
+describe("words recorded beforehand", () => {
+  const cat = async () => (text: string) => (text ? [{ surface: "猫", pronunciation: "ネコ" }] : []);
+  const files = (served: Record<string, BodyInit>) =>
+    vi.fn(async (url: string) => (url in served ? new Response(served[url]) : new Response(null, { status: 404 })));
+
+  test("play without running the model", async () => {
+    const run = vi.fn(async (_: number[][]) => new Float32Array(0));
+    const say = await loadKokoro(cat, run, async (sounds) => (sounds === "neko" ? new Blob(["recorded"]) : undefined));
+    expect(await (await say("猫")).text()).toBe("recorded");
+    expect(run.mock.calls).toEqual([[[]]]);
+  });
+
+  test("that cannot be read are made by the model", async () => {
+    const run = vi.fn(async (_: number[][]) => new Float32Array(10));
+    const say = await loadKokoro(cat, run, async () => Promise.reject(new Error("offline")));
+    expect((await say("猫")).type).toBe("audio/wav");
+  });
+
+  test("are found by how they are said, from the list of recordings", async () => {
+    const fetch = files({ "/voice/words/index.json": JSON.stringify({ neko: 7 }), "/voice/words/7.ogg": "nya" });
+    const recorded = recordedWords("/voice/words", fetch);
+    const sound = await recorded("neko");
+    expect(await sound!.text()).toBe("nya");
+    expect(sound!.type).toBe("audio/ogg");
+    expect(await recorded("inɯ")).toBeUndefined();
+  });
+
+  test("read the list of recordings once", async () => {
+    const fetch = files({ "/voice/words/index.json": "{}" });
+    const recorded = recordedWords("/voice/words", fetch);
+    await recorded("neko");
+    await recorded("inɯ");
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith("index.json"))).toHaveLength(1);
+  });
+
+  test("are none when the app has no recordings", async () => {
+    const recorded = recordedWords("/voice/words", files({}));
+    expect(await recorded("neko")).toBeUndefined();
   });
 });

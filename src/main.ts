@@ -9,7 +9,7 @@ import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
 import { audioPlayer, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
-import { bundledVoice, loadKokoro } from "./voice";
+import { bundledVoice, loadKokoro, recordedWords } from "./voice";
 import { workerCalls } from "./worker-calls";
 import { loadOnce } from "./load-once";
 import { workerTranslator } from "./translator";
@@ -53,7 +53,7 @@ const voiceWorker = workerCalls<{ parts: number[][] }, Float32Array>(
 );
 const runVoice = native ? runVoiceOnPhone : (parts: number[][]) => voiceWorker({ parts });
 const bundled = bundledVoice({
-  load: () => loadKokoro(splitter, runVoice),
+  load: () => loadKokoro(splitter, runVoice, recordedWords("/voice/words")),
   player,
   loading: (busy) => note(busy ? "Loading the voice…" : ""),
   failed: () => {

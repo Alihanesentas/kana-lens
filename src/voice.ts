@@ -91,13 +91,34 @@ export type RunModel = (parts: number[][], signal?: AbortSignal) => Promise<Floa
 
 const RATE = 24000;
 
+// Common words recorded beforehand (npm run voice), found by how they are said: they play at once,
+// where the model takes seconds on a slow phone.
+export type Recorded = (sounds: string) => Promise<Blob | undefined>;
+
+export function recordedWords(folder: string, fetch: (url: string) => Promise<Response> = globalThis.fetch): Recorded {
+  const list = loadOnce(async (): Promise<Record<string, string | number>> => {
+    const response = await fetch(`${folder}/index.json`);
+    return response.ok ? response.json() : {};
+  });
+  return async (sounds) => {
+    const file = (await list())[sounds];
+    if (file === undefined) return undefined;
+    const response = await fetch(`${folder}/${file}.ogg`);
+    return response.ok ? new Blob([await response.arrayBuffer()], { type: "audio/ogg" }) : undefined;
+  };
+}
+
 // The words of the text, and how each is said, come from the app's word splitter. Only the model
 // runs in the worker: in the page, making a word took seconds in which the page froze.
-export async function loadKokoro(splitter: () => Promise<(text: string) => Spoken[]>, run: RunModel): Promise<Synthesize> {
+export async function loadKokoro(
+  splitter: () => Promise<(text: string) => Spoken[]>,
+  run: RunModel,
+  recorded: Recorded = async () => undefined,
+): Promise<Synthesize> {
   const [split] = await Promise.all([splitter(), run([])]);
   return async (text, signal) => {
     const sounds = sentenceSounds(split(text));
     if (!sounds) throw new Error(`Nothing to say in "${text}"`);
-    return wav(await run(parts(sounds).map(soundIds), signal), RATE);
+    return (await recorded(sounds).catch(() => undefined)) ?? wav(await run(parts(sounds).map(soundIds), signal), RATE);
   };
 }
