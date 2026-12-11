@@ -1,8 +1,8 @@
 // The Android app reads and translates with Google ML Kit, on the phone itself.
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import type { SaveFile } from "./files";
 import type { LiveText as LiveTextPlugin } from "./scanner";
-import type { RunModel } from "./voice";
+import type { GetAudio } from "./google-voice";
 import { createTranslator, type Translate } from "./translator";
 
 type Translator = {
@@ -38,32 +38,17 @@ export function androidFiles(plugin: FilePlugin): SaveFile {
   };
 }
 
-type VoicePlugin = {
-  say: (request: { parts: number[][]; id: number }) => Promise<{ samples: string }>;
-  stop: (request: { id: number }) => Promise<void>;
+// The phone asks for the sound itself, as Google's voice does not answer a request that names a page.
+// The sound comes back in base64.
+export const audioOnPhone: GetAudio = async (url) => {
+  // Without the WebView's own name the request goes out as Android's "Dalvik", which Google turns away.
+  const headers = { "User-Agent": navigator.userAgent };
+  const { status, data } = await CapacitorHttp.request({ url, method: "GET", headers, responseType: "blob" });
+  if (status !== 200 || typeof data !== "string") throw new Error(`Google's voice answered ${status}`);
+  return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: "audio/mpeg" });
 };
 
-// VoicePlugin.java runs the voice's model with the phone's own ONNX runtime, on all of its cores:
-// several times faster than in the page. The samples come back as the bytes of 32-bit floats, in base64.
-// Each word has an id, so a word made ahead can be stopped when another is asked for.
-export function phoneVoice(plugin: VoicePlugin): RunModel {
-  let nextId = 0;
-  return async (parts, signal) => {
-    const id = nextId++;
-    const stop = () => void plugin.stop({ id }).catch(console.error);
-    signal?.addEventListener("abort", stop);
-    try {
-      const { samples } = await plugin.say({ parts, id });
-      const bytes = Uint8Array.from(atob(samples), (c) => c.charCodeAt(0));
-      return new Float32Array(bytes.buffer);
-    } finally {
-      signal?.removeEventListener("abort", stop);
-    }
-  };
-}
-
 export const LiveText = registerPlugin<LiveTextPlugin>("LiveText");
-export const runVoiceOnPhone = phoneVoice(registerPlugin<VoicePlugin>("Voice"));
 // TranslatePlugin.java, which keeps a translator open for each pair of languages.
 const Translation = registerPlugin<Translator>("Translate");
 export const saveWithAndroid = androidFiles(registerPlugin<FilePlugin>("SaveFile"));

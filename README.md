@@ -33,7 +33,7 @@ kana-lens reads Japanese for people who are learning it. Point the phone's camer
 - **Explains every word**: its reading, meaning from JMdict, word class, and what a particle or ending does there.
 - **Opens a word** to the forms of a verb or adjective and to each kanji and kana it is written with: meanings, readings, school grade, frequency, romaji and an animated stroke order.
 - **Turns English and Turkish into Japanese** with [Google Translate](https://translate.google.com), then reads the Japanese the same way. This needs the internet, but no account or key.
-- **Speaks** words and sentences with a Japanese voice that comes with the app ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), its jf_gongitsune voice), the same on every phone and without a network. In the browser, VOICEVOX is used instead when it runs.
+- **Speaks** words and sentences with Google Translate's Japanese voice, over the internet. In the browser, VOICEVOX is used instead when it runs.
 - **Finds Japanese words for English and Turkish ones** in the dictionary, also when they are spelled a little wrong.
 - **Keeps your words**: save them from any card and review them as flashcards; a word you know comes back after a day, then three, then a week and longer. Export them to Anki, or back them up to a file and restore them on another phone. Recent texts are kept too.
 - **Has a kana chart** for learning hiragana and katakana, with sound.
@@ -53,7 +53,7 @@ flowchart LR
     out --> cards
 ```
 
-Everything runs on the device except turning English and Turkish into Japanese, which Google Translate does: what you type there is sent to Google. The app uses the address Google's own translation pages use, which is not an official API, so Google may change or close it. The small translation models that fit on a phone lost too much of what was meant; that work is kept on the `offline-translation` branch. On Android the only downloads after installing are ML Kit's language models, the first time a Japanese text is translated.
+Everything runs on the device except turning English and Turkish into Japanese and the voice, which Google Translate does: what you type there, and the Japanese you listen to, is sent to Google. The app uses the addresses Google's own translation pages use, which are not an official API, so Google may change or close them. The voice used to come with the app, where it took three quarters of its size. The small translation models that fit on a phone lost too much of what was meant; that work is kept on the `offline-translation` branch. On Android the only downloads after installing are ML Kit's language models, the first time a Japanese text is translated.
 
 ## Download
 
@@ -63,23 +63,20 @@ The project is young: see [PLAN.md](PLAN.md) for what is done and what is next.
 
 ## Build it yourself
 
-You need Node.js 22 or newer, and [ffmpeg](https://ffmpeg.org) with libopus for the recorded words.
+You need Node.js 22 or newer.
 
 ```sh
 npm install
 npm run dictionary   # JMdict and KANJIDIC2
 npm run strokes      # KanjiVG stroke order
 npm run model        # translation model (about 145 MB) and photo reader, for the browser
-npm run voice        # the Japanese voice (about 180 MB), and its recordings of the common words
 npm run dev          # opens the app in the browser
 npm test
 ```
 
 **Android.** `npm run android` copies the app into `android/`. Open that folder in Android Studio, or run `./gradlew assembleDebug` inside it with JDK 21. On the phone, ML Kit reads the camera and translates Japanese, so the browser model is left out of the app.
 
-**Recorded words.** `npm run voice` also records the dictionary's common words with the voice, into `public/voice/words`, so they play at once: on a slow phone the voice takes a few seconds for a word. This takes a while the first time; words already recorded are kept.
-
-**Other voice.** The listen buttons use the voice that comes with the app. For a more natural one in the browser, install and open [VOICEVOX](https://voicevox.hiroshiba.jp/) before starting the app in the browser; it is found at `localhost:50021` and used instead. The voice used is named at the bottom of the page, as its terms ask.
+**Other voice.** The listen buttons use Google's voice. For a more natural one in the browser, install and open [VOICEVOX](https://voicevox.hiroshiba.jp/) before starting the app in the browser; it is found at `localhost:50021` and used instead. The voice used is named at the bottom of the page, as its terms ask.
 
 ## Contributing
 
@@ -99,6 +96,5 @@ The data and libraries it uses keep their own licences. The app thanks the peopl
 | [FuguMT ja-en](https://huggingface.co/staka/fugumt-ja-en) by staka, as [ONNX](https://huggingface.co/Kadonox/fugumt-ja-en-onnx) by Kadonox, run with [Transformers.js](https://github.com/huggingface/transformers.js) | Translation in the browser | CC BY-SA 4.0; Transformers.js Apache-2.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and its Japanese data | Reading photos in the browser | Apache-2.0 |
 | [Google ML Kit](https://developers.google.com/ml-kit), with [CameraX](https://developer.android.com/media/camera/camerax) | Reading the camera and translating Japanese on Android | [ML Kit terms](https://developers.google.com/ml-kit/terms); CameraX Apache-2.0 |
-| [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) as [uint8 ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) with the jf_gongitsune voice, run by [ONNX Runtime](https://onnxruntime.ai); its Japanese sounds follow [misaki](https://github.com/hexgrad/misaki) | The Japanese voice | Apache-2.0; misaki MIT; ONNX Runtime MIT |
-| [Google Translate](https://translate.google.com) | English and Turkish into Japanese, online | [Google terms](https://policies.google.com/terms) |
+| [Google Translate](https://translate.google.com) | English and Turkish into Japanese, and the Japanese voice, online | [Google terms](https://policies.google.com/terms) |
 | [Capacitor](https://capacitorjs.com) | The Android app | MIT |

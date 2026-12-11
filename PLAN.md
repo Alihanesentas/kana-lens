@@ -16,7 +16,7 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] Build the Android app (needs JDK 21; release builds are signed with a key kept outside the repo)
 - [x] Make the repository public, with a README, screenshots and contributor guides
 - [ ] Publish a release with the APK, once the fixed app has been tried on the phone
-- [x] Pronunciation: a Japanese voice that comes with the app (Kokoro, jf_gongitsune; replaced Piper Plus CSS10, which could not be understood)
+- [x] Pronunciation: Google Translate's Japanese voice, online (Kokoro came with the app before, but took three quarters of its size)
 - [ ] Try photo reading and translation on a real phone (finishes step 7). The first try found the dictionary not loading on Android, now fixed
 - [x] Update the README
 - [x] Dark theme, plainer layout and live camera scanning

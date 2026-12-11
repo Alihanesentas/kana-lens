@@ -5,7 +5,7 @@ import config from "../vite.config";
 
 const version = (folder: string) => JSON.parse(readFileSync(join(folder, "package.json"), "utf8")).version;
 
-// The voice brings its own, newer ONNX runtime. Given that one's files, transformers.js cannot
+// Should another package bring a newer ONNX runtime: given that one's files, transformers.js cannot
 // start the translation model, and every sentence says "Translation not available."
 test("the translation worker loads the ONNX runtime that transformers.js was built for", () => {
   const { resolve } = (config as (env: { mode: string; command: string }) => { resolve: { alias: Record<string, string> } })({

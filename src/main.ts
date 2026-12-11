@@ -5,14 +5,12 @@ import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
 import { google } from "./google";
-import { isNative, LiveText, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
+import { audioThroughServer, googleVoice } from "./google-voice";
+import { audioOnPhone, isNative, LiveText, saveWithAndroid, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
-import { audioPlayer, findVoicevox, voicevoxSpeech, type Speak } from "./speech";
-import { bundledVoice, loadKokoro, recordedWords } from "./voice";
-import { workerCalls } from "./worker-calls";
-import { loadOnce } from "./load-once";
+import { audioPlayer, findVoicevox, rememberedSpeech, voicevoxSpeech, type Speak } from "./speech";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
@@ -34,8 +32,8 @@ localStorage.removeItem("deepl-key");
 // offline-translation branch); their 265 MB are given back. This can go once no phone has them.
 if (native && "caches" in window) void caches.delete("transformers-cache");
 
-// The voice that comes with the app speaks everywhere. In the browser VOICEVOX speaks instead
-// when it runs on this computer, as it sounds more natural still.
+// Google's voice speaks, over the internet. In the browser VOICEVOX speaks instead when it runs on
+// this computer, as it sounds more natural still.
 const VOICEVOX = "http://localhost:50021";
 const player = audioPlayer();
 const voiceNote = document.createElement("p");
@@ -49,34 +47,24 @@ const note = (text: string) => {
   voiceNote.textContent = text;
   voiceNote.hidden = !text;
 };
-// The word splitter is shared: the app shows the words, the voice reads how each is said.
-const splitter = loadOnce(() => loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))));
-// On Android the phone's own ONNX runtime runs the voice; the browser runs it in a worker.
-const voiceWorker = workerCalls<{ parts: number[][] }, Float32Array>(
-  () => new Worker(new URL("./voice-worker.ts", import.meta.url), { type: "module" }),
-);
-const runVoice = native ? runVoiceOnPhone : (parts: number[][]) => voiceWorker({ parts });
-const bundled = bundledVoice({
-  load: () => loadKokoro(splitter, runVoice, recordedWords("/voice/words")),
-  player,
-  loading: (busy) => note(busy ? "Loading the voice…" : ""),
-  failed: () => {
-    note("The voice could not be loaded.");
-    setTimeout(() => note(""), 4000);
-  },
+const spoken = rememberedSpeech(googleVoice(native ? audioOnPhone : audioThroughServer), player, () => {
+  note(navigator.onLine ? "The voice could not be reached. Try again in a moment." : "No internet connection: the voice needs one.");
+  setTimeout(() => note(""), 4000);
 });
+// Each word is asked for only when it is to be heard, not ahead, so Google is not asked too often.
+const online: Speak = (text) => spoken(text);
 const voicevox = native ? Promise.resolve(undefined) : findVoicevox(VOICEVOX);
 let speakWithVoicevox: Speak | undefined;
 voicevox.then((voice) => {
   if (!voice) return;
-  speakWithVoicevox = voicevoxSpeech({ url: VOICEVOX, speaker: voice.speaker, player, fallback: bundled });
+  speakWithVoicevox = voicevoxSpeech({ url: VOICEVOX, speaker: voice.speaker, player, fallback: online });
   const credit = document.createElement("p");
   credit.className = "credit";
   credit.textContent = `Voice: VOICEVOX:${voice.name}`;
   thanks.prepend(credit);
 });
-const speak: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? bundled)(text));
-speak.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? bundled).prepare?.(texts));
+const speak: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? online)(text));
+speak.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? online).prepare?.(texts));
 
 // Loads the model while the page opens, so the first sentence does not wait for it.
 translate("猫").catch(console.error);
@@ -88,7 +76,7 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     return response.json();
   };
   const [split, words, kanji] = await Promise.all([
-    splitter(),
+    loadWordSplitter("/dict", dictionaryFiles((url) => fetch(url))),
     json("/dictionary.json"),
     json("/kanji.json"),
   ]);

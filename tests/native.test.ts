@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
-import { androidFiles, Language, nativeTranslator, phoneVoice } from "../src/native";
+import { androidFiles, Language, nativeTranslator } from "../src/native";
 
 describe("translating with ML Kit", () => {
   const plugin = () => ({
@@ -52,46 +52,5 @@ describe("saving a file on Android", () => {
     const cancelled = Object.assign(new Error("No place was chosen"), { code: "CANCELLED" });
     await expect(androidFiles({ save: async () => Promise.reject(cancelled) })("a.txt", "", "text/plain")).resolves.toBeUndefined();
     await expect(androidFiles({ save: async () => Promise.reject(new Error("disk full")) })("a.txt", "", "text/plain")).rejects.toThrow("disk full");
-  });
-});
-
-describe("the voice run by the phone", () => {
-  const base64 = (samples: number[]) => btoa(String.fromCharCode(...new Uint8Array(new Float32Array(samples).buffer)));
-
-  const stop = async (_: { id: number }) => {};
-
-  test("hands the phone the parts to say and reads back its samples", async () => {
-    const say = vi.fn(async (_: { parts: number[][]; id: number }) => ({ samples: base64([0.5, -0.25, 0]) }));
-    const samples = await phoneVoice({ say, stop })([[0, 43, 0]]);
-    expect(say).toHaveBeenCalledWith({ parts: [[0, 43, 0]], id: expect.any(Number) });
-    expect([...samples]).toEqual([0.5, -0.25, 0]);
-  });
-
-  test("gives back no samples when there is nothing to say", async () => {
-    expect(await phoneVoice({ say: async () => ({ samples: "" }), stop })([])).toHaveLength(0);
-  });
-
-  test("asks the phone to stop the word it was told to stop, and only that one", async () => {
-    const said: { id: number; done: () => void }[] = [];
-    const stopped = vi.fn(stop);
-    const say = ({ id }: { id: number }) => new Promise<{ samples: string }>((resolve) => said.push({ id, done: () => resolve({ samples: "" }) }));
-    const voice = phoneVoice({ say, stop: stopped });
-    const first = new AbortController();
-    const second = new AbortController();
-    const one = voice([[0, 43, 0]], first.signal);
-    const two = voice([[0, 44, 0]], second.signal);
-    first.abort();
-    expect(stopped.mock.calls).toEqual([[{ id: said[0]!.id }]]);
-    expect(said[0]!.id).not.toBe(said[1]!.id);
-    said.forEach((call) => call.done());
-    await Promise.all([one, two]);
-  });
-
-  test("does not ask the phone to stop a word it has already made", async () => {
-    const stopped = vi.fn(stop);
-    const done = new AbortController();
-    await phoneVoice({ say: async () => ({ samples: "" }), stop: stopped })([[0, 43, 0]], done.signal);
-    done.abort();
-    expect(stopped).not.toHaveBeenCalled();
   });
 });

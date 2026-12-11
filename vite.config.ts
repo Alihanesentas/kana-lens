@@ -22,14 +22,27 @@ const serveDictionary: Plugin = {
   configurePreviewServer: (server) => void server.middlewares.use(rawDictionary),
 };
 
-// transformers.js runs on the ONNX runtime it pins. The voice brings a newer one, which npm puts at the
-// top of node_modules, keeping transformers' own copy in its folder. The translation worker must load
-// the files of that copy, or the model does not start.
+// transformers.js runs on the ONNX runtime it pins. Should another package bring a newer one, npm puts
+// that at the top of node_modules and keeps transformers' own copy in its folder. The translation
+// worker must load the files of that copy, or the model does not start.
 const nestedRuntime = here("./node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist");
 const translationRuntime = existsSync(nestedRuntime) ? nestedRuntime : here("./node_modules/onnxruntime-web/dist");
 
+// Google's voice does not answer a request that names a page, so in the browser it comes through
+// this server, which sends none.
+const googleSpeech = {
+  "/google-speech": {
+    target: "https://translate.google.com",
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/google-speech/, "/translate_tts"),
+    headers: { referer: "" },
+  },
+};
+
 export default defineConfig(({ mode }) => ({
   plugins: [serveDictionary],
+  server: { proxy: googleSpeech },
+  preview: { proxy: googleSpeech },
   // The alias looks like a package, which the dev server would bundle and so lose the `?url`.
   optimizeDeps: { exclude: ["translation-runtime"] },
   resolve: {
