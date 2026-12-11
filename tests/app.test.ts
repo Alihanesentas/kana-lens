@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { startApp, type Engine, type Store } from "../src/app";
 import type { OpenCamera } from "../src/camera";
 import type { Found, ReadPhoto } from "../src/ocr";
+import { TranslationError, type Reason } from "../src/deepl";
+import type { KeyStore } from "../src/app";
 
 const word = (surface: string, pos = "名詞") => ({
   surface,
@@ -1299,11 +1301,11 @@ describe("translating into Japanese", () => {
     tr = en,
     readPhoto?: ReadPhoto,
     store?: Store,
-    { find, toEnglish }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string> } = {},
+    { find, toEnglish, translationKey }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string>; translationKey?: KeyStore } = {},
   ) {
     const root = document.createElement("div");
     const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
-    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, readPhoto, openCamera: camera, store });
+    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, translationKey, readPhoto, openCamera: camera, store });
     const type = (text: string) => {
       const input = root.querySelector("textarea")!;
       input.value = text;
@@ -1423,6 +1425,77 @@ describe("translating into Japanese", () => {
     await pause();
     expect(app.root.querySelector("[role=status]")!.textContent).toContain("No Japanese translation");
     expect(app.cards()).toHaveLength(0);
+  });
+
+  function keyStore(start?: string) {
+    let key = start;
+    return { get: () => key, set: vi.fn((k: string) => void (key = k)) };
+  }
+  const keyBox = (root: HTMLElement) => root.querySelector<HTMLElement>(".key")!;
+  const failing = (reason: Reason) => async () => {
+    throw new TranslationError(reason, reason);
+  };
+
+  test("asks for a DeepL key when English is chosen without one, and translates once it is given", async () => {
+    const translationKey = keyStore();
+    const en = vi.fn(async () => (translationKey.get() ? "猫" : Promise.reject(new TranslationError("key", "no key"))));
+    const app = await withTranslators(en, undefined, undefined, undefined, { translationKey });
+    expect(keyBox(app.root).hidden).toBe(true);
+    choose(app.root, "English");
+    expect(keyBox(app.root).hidden).toBe(false);
+    expect(keyBox(app.root).textContent).toContain("DeepL");
+    expect(keyBox(app.root).querySelector("a")!.href).toMatch(/^https:\/\/www\.deepl\.com\//);
+    app.type("cat");
+    await pause();
+    expect(app.root.querySelector("[role=status]")!.textContent).toContain("DeepL API key is needed");
+    keyBox(app.root).querySelector("input")!.value = "  abc:fx ";
+    keyBox(app.root).querySelector("button")!.click();
+    expect(translationKey.set).toHaveBeenCalledWith("abc:fx");
+    expect(keyBox(app.root).hidden).toBe(true);
+    await pause();
+    expect(app.cards()).toHaveLength(1);
+  });
+
+  test("hides the key box for Japanese", async () => {
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationKey: keyStore() });
+    choose(app.root, "Türkçe");
+    choose(app.root, "日本語");
+    expect(keyBox(app.root).hidden).toBe(true);
+  });
+
+  test("lets a saved key be changed", async () => {
+    const translationKey = keyStore("old:fx");
+    const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { translationKey });
+    choose(app.root, "English");
+    expect(keyBox(app.root).hidden).toBe(true);
+    const change = app.root.querySelector<HTMLButtonElement>(".key-change")!;
+    expect(change.hidden).toBe(false);
+    change.click();
+    expect(keyBox(app.root).hidden).toBe(false);
+    expect(keyBox(app.root).querySelector("input")!.value).toBe("");
+  });
+
+  test("asks for the key again when DeepL does not accept it", async () => {
+    const app = await withTranslators(failing("key"), undefined, undefined, undefined, { translationKey: keyStore("wrong") });
+    choose(app.root, "English");
+    app.type("cat");
+    await pause();
+    expect(app.root.querySelector("[role=status]")!.textContent).toContain("DeepL did not accept the key");
+    expect(keyBox(app.root).hidden).toBe(false);
+  });
+
+  test("says why DeepL could not translate", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const messages: Partial<Record<Reason, string>> = { offline: "No internet connection", quota: "used up", busy: "busy" };
+    for (const [reason, message] of Object.entries(messages)) {
+      const app = await withTranslators(failing(reason as Reason), undefined, undefined, undefined, { translationKey: keyStore("k:fx") });
+      choose(app.root, "English");
+      app.type("cat");
+      await pause();
+      expect(app.root.querySelector("[role=status]")!.textContent).toContain(message);
+      expect(keyBox(app.root).hidden).toBe(true);
+    }
+    vi.restoreAllMocks();
   });
 
   test("says so when the translation fails", async () => {

@@ -16,7 +16,8 @@ export const CREDITS: Credit[] = [
   { name: "ONNX Runtime", by: "Microsoft", url: "https://onnxruntime.ai", use: "running the models" },
   { name: "Tesseract.js", by: "naptha", url: "https://github.com/naptha/tesseract.js", use: "reading photos in the browser" },
   { name: "VOICEVOX", by: "Hiroshiba", url: "https://voicevox.hiroshiba.jp/", use: "the voice in the browser, when it runs" },
-  { name: "ML Kit and CameraX", by: "Google", url: "https://developers.google.com/ml-kit", use: "reading the camera and translating on Android" },
+  { name: "ML Kit and CameraX", by: "Google", url: "https://developers.google.com/ml-kit", use: "reading the camera and translating Japanese on Android" },
+  { name: "DeepL", by: "DeepL SE", url: "https://www.deepl.com/pro-api", use: "English and Turkish into Japanese, online" },
   { name: "Capacitor", by: "Ionic", url: "https://capacitorjs.com", use: "the Android app" },
 ];
 

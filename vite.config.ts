@@ -28,8 +28,16 @@ const serveDictionary: Plugin = {
 const nestedRuntime = here("./node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist");
 const translationRuntime = existsSync(nestedRuntime) ? nestedRuntime : here("./node_modules/onnxruntime-web/dist");
 
+// DeepL does not answer requests from a web page, so in the browser they go through this server.
+const deepl = {
+  "/deepl-free": { target: "https://api-free.deepl.com", changeOrigin: true, rewrite: (path: string) => path.replace(/^\/deepl-free/, "") },
+  "/deepl-pro": { target: "https://api.deepl.com", changeOrigin: true, rewrite: (path: string) => path.replace(/^\/deepl-pro/, "") },
+};
+
 export default defineConfig(({ mode }) => ({
   plugins: [serveDictionary],
+  server: { proxy: deepl },
+  preview: { proxy: deepl },
   // The alias looks like a package, which the dev server would bundle and so lose the `?url`.
   optimizeDeps: { exclude: ["translation-runtime"] },
   resolve: {

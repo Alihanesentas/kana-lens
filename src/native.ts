@@ -1,5 +1,6 @@
 // The Android app reads and translates with Google ML Kit, on the phone itself.
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
+import type { Post } from "./deepl";
 import type { SaveFile } from "./files";
 import type { LiveText as LiveTextPlugin } from "./scanner";
 import type { RunModel } from "./voice";
@@ -69,4 +70,9 @@ const Translation = registerPlugin<Translator>("Translate");
 export const saveWithAndroid = androidFiles(registerPlugin<FilePlugin>("SaveFile"));
 
 export const isNative = () => Capacitor.isNativePlatform();
+// Android sends the request itself, so DeepL's refusal of requests from web pages does not apply.
+export const postNatively: Post = async (url, headers, data) => {
+  const { status, data: answer } = await CapacitorHttp.request({ url, method: "POST", headers, data });
+  return { status, data: answer };
+};
 export const translateWithMlKit = (from?: Language, to?: Language) => nativeTranslator(Translation, from, to);

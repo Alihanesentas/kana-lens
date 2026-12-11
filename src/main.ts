@@ -4,7 +4,8 @@ import { credits } from "./credits";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, Language, LiveText, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
+import { isNative, LiveText, postNatively, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
+import { deepl, postThroughServer } from "./deepl";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
@@ -16,7 +17,7 @@ import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
 
-// On Android, ML Kit does the reading and translating; the browser uses the models we serve.
+// On Android, ML Kit reads and translates Japanese; the browser uses the model we serve.
 const native = isNative();
 const translate = native
   ? translateWithMlKit()
@@ -24,11 +25,15 @@ const translate = native
 // On Android the phone shows and reads the camera itself; the browser reads its pictures with Tesseract.
 const live = native ? nativeSource(LiveText) : undefined;
 const readPhoto = native ? undefined : readWithTesseract;
-// Only ML Kit can turn English and Turkish into Japanese; the browser has no model small enough.
-const toJapanese = native
-  ? { en: translateWithMlKit(Language.English, Language.Japanese), tr: translateWithMlKit(Language.Turkish, Language.Japanese) }
-  : undefined;
-const toEnglish = native ? translateWithMlKit(Language.Turkish, Language.English) : undefined;
+// DeepL turns English and Turkish into Japanese, with the key each person pastes into the app.
+const KEY = "deepl-key";
+const translationKey = { get: () => localStorage.getItem(KEY) ?? undefined, set: (key: string) => localStorage.setItem(KEY, key) };
+const post = native ? postNatively : postThroughServer;
+const toJapanese = { en: deepl(post, translationKey.get, "EN", "JA"), tr: deepl(post, translationKey.get, "TR", "JA") };
+const toEnglish = deepl(post, translationKey.get, "TR", "EN-US");
+// A version of the app tried on the phone downloaded translation models of its own (see the
+// offline-translation branch); their 265 MB are given back. This can go once no phone has them.
+if (native && "caches" in window) void caches.delete("transformers-cache");
 
 // The voice that comes with the app speaks everywhere. In the browser VOICEVOX speaks instead
 // when it runs on this computer, as it sounds more natural still.
@@ -94,4 +99,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
   return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
-}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });
+}, { translate, toJapanese, toEnglish, translationKey, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });
