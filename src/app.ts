@@ -11,7 +11,7 @@ import { hasJapanese } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
-import { TranslationError } from "./deepl";
+import { TranslationError } from "./google";
 import { wordClasses } from "./word-class";
 import type { Entry } from "./dictionary";
 import type { Word } from "./words";
@@ -27,17 +27,12 @@ const LANGUAGES: { code: Language; name: string; placeholder: string }[] = [
   { code: "tr", name: "Türkçe", placeholder: "Japoncasını görmek için Türkçe yazın" },
 ];
 
-// Where the DeepL key is kept on the device.
-export type KeyStore = { get: () => string | undefined; set: (key: string) => void };
-
 export type Options = {
   translate?: Translate;
   // Translators from English and Turkish into Japanese. Without them only Japanese is read.
   toJapanese?: Partial<Record<Exclude<Language, "ja">, Translate>>;
   // Turkish into English, to look Turkish words up in the English meanings of the dictionary.
   toEnglish?: Translate;
-  // The DeepL key those translators use, asked for when there is none or DeepL refuses it.
-  translationKey?: KeyStore;
   readPhoto?: ReadPhoto;
   openCamera?: OpenCamera;
   // The phone's own live camera; without it the browser camera and `readPhoto` are used.
@@ -51,7 +46,7 @@ export type Options = {
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, toEnglish, translationKey, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
+  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -61,43 +56,6 @@ export async function startApp(
   status.setAttribute("role", "status");
   const results = element("div", "", "passages");
   const found = element("div", "", "found");
-  // English and Turkish go to DeepL, which needs each person's own key.
-  const keyBox = element("div", "", "key");
-  keyBox.hidden = true;
-  const keyInput = document.createElement("input");
-  keyInput.type = "text";
-  keyInput.placeholder = "DeepL API key";
-  keyInput.autocomplete = "off";
-  keyInput.spellcheck = false;
-  keyInput.setAttribute("aria-label", "DeepL API key");
-  const signUp = element("a", "Get a free key") as HTMLAnchorElement;
-  signUp.href = "https://www.deepl.com/pro-api";
-  signUp.target = "_blank";
-  signUp.rel = "noopener noreferrer";
-  const keyNote = element("p", "English and Turkish are translated by DeepL, over the internet, so what you type here is sent to DeepL. Its free plan gives 500,000 characters a month. ");
-  keyNote.append(signUp);
-  const saveKey = action("Save", () => {
-    const key = keyInput.value.trim();
-    if (!key) return;
-    translationKey?.set(key);
-    keyInput.value = "";
-    keyRefused = false;
-    showKey(false);
-    input.dispatchEvent(new Event("input"));
-  }, "primary");
-  const keyRow = element("div", "", "row");
-  keyRow.append(keyInput, saveKey);
-  keyBox.append(keyNote, keyRow);
-  const changeKey = action("DeepL key", () => showKey(true), "key-change");
-  changeKey.hidden = true;
-  let keyRefused = false;
-  // The box shows when there is no key or DeepL refused it, or when asked for.
-  function showKey(open = !translationKey?.get() || keyRefused) {
-    const typingOther = from !== "ja" && Boolean(translationKey);
-    keyBox.hidden = !(typingOther && open);
-    changeKey.hidden = !typingOther || !keyBox.hidden;
-  }
-
   // The language typed in. Anything but Japanese is turned into Japanese first.
   let from: Language = "ja";
   const offered = LANGUAGES.filter((l) => l.code === "ja" || toJapanese?.[l.code]);
@@ -108,7 +66,6 @@ export async function startApp(
     from = language;
     input.placeholder = LANGUAGES.find((l) => l.code === language)!.placeholder;
     switcher?.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.code === language)));
-    showKey();
   }
   for (const language of offered) {
     const button = action(language.name, () => {
@@ -142,7 +99,7 @@ export async function startApp(
     if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
   });
   const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
-  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), keyBox, input, changeKey, ...extras, status, found, results);
+  root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, found, results);
 
   let engine: Engine;
   try {
@@ -253,24 +210,16 @@ export async function startApp(
       console.error(error);
       if (mine !== asked) return;
       status.textContent = failureMessage(error);
-      if (error instanceof TranslationError && error.reason === "key") {
-        keyRefused = Boolean(translationKey?.get());
-        showKey(true);
-      }
     }
   }
 
   function failureMessage(error: unknown): string {
     if (!(error instanceof TranslationError)) return "Translation into Japanese not available.";
     switch (error.reason) {
-      case "key":
-        return translationKey?.get() ? "DeepL did not accept the key. Check it and paste it again." : "A DeepL API key is needed to translate into Japanese.";
-      case "quota":
-        return "This month's free DeepL characters are used up.";
       case "offline":
         return "No internet connection: translating into Japanese needs one.";
       case "busy":
-        return "DeepL is busy. Try again in a moment.";
+        return "Google Translate is busy. Try again in a moment.";
       default:
         return "Translation into Japanese not available.";
     }

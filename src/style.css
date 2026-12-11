@@ -80,25 +80,6 @@ svg.boxes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: v
 .from { display: flex; gap: 0.375rem; margin: 0.75rem 0 0.5rem; }
 .from button.toggle { font-size: 0.8125rem; padding: 0.3125rem 0.75rem; }
 
-/* The DeepL key, asked for before English or Turkish can be translated. */
-.key { margin: 0.25rem 0 0.75rem; padding: 0.75rem; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
-.key p { margin: 0 0 0.625rem; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
-.key a { color: var(--ink); }
-.key .row { display: flex; gap: 0.5rem; }
-.key input {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  font-size: 0.9375rem;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0.5rem 0.625rem;
-}
-.key input:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
-button.key-change { margin-top: 0.375rem; padding: 0; border: 0; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
-
 textarea {
   display: block;
   width: 100%;

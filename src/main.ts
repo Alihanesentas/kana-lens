@@ -4,8 +4,8 @@ import { credits } from "./credits";
 import { dictionaryFiles } from "./dictionary-file";
 import { createKanjiLookup } from "./kanji";
 import { strokeLoader } from "./strokes";
-import { isNative, LiveText, postNatively, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
-import { deepl, postThroughServer } from "./deepl";
+import { google } from "./google";
+import { isNative, LiveText, runVoiceOnPhone, saveWithAndroid, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
@@ -25,12 +25,11 @@ const translate = native
 // On Android the phone shows and reads the camera itself; the browser reads its pictures with Tesseract.
 const live = native ? nativeSource(LiveText) : undefined;
 const readPhoto = native ? undefined : readWithTesseract;
-// DeepL turns English and Turkish into Japanese, with the key each person pastes into the app.
-const KEY = "deepl-key";
-const translationKey = { get: () => localStorage.getItem(KEY) ?? undefined, set: (key: string) => localStorage.setItem(KEY, key) };
-const post = native ? postNatively : postThroughServer;
-const toJapanese = { en: deepl(post, translationKey.get, "EN", "JA"), tr: deepl(post, translationKey.get, "TR", "JA") };
-const toEnglish = deepl(post, translationKey.get, "TR", "EN-US");
+// Google Translate turns English and Turkish into Japanese, with no key to ask for.
+const toJapanese = { en: google("en", "ja"), tr: google("tr", "ja") };
+const toEnglish = google("tr", "en");
+// A version of the app asked for a DeepL key; one pasted there is not needed any more.
+localStorage.removeItem("deepl-key");
 // A version of the app tried on the phone downloaded translation models of its own (see the
 // offline-translation branch); their 265 MB are given back. This can go once no phone has them.
 if (native && "caches" in window) void caches.delete("transformers-cache");
@@ -99,4 +98,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
   return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
-}, { translate, toJapanese, toEnglish, translationKey, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });
+}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });
