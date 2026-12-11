@@ -4,6 +4,7 @@ import runtimeCode from "translation-runtime/ort-wasm-simd-threaded.asyncify.mjs
 import runtimeBinary from "translation-runtime/ort-wasm-simd-threaded.asyncify.wasm?url";
 import { loadOnce } from "./load-once";
 import { loadingReport } from "./model-loading";
+import { englishSentences, tidyEnglish } from "./tidy-english";
 import { createTranslator, type Pair, type Translate } from "./translator";
 
 // In the browser the models come from our own server (`npm run model`), nothing from outside.
@@ -61,11 +62,16 @@ const model = (name: string) => {
   return load();
 };
 
-// Out of Japanese only the Japanese sentences are sent; into it, all of them.
-const every = () => true;
+// Out of Japanese only the Japanese sentences are sent. English goes one tidied sentence at a time.
 const translators: Record<Pair, Translate> = {
   "ja>en": createTranslator(() => model(JA_EN)),
-  "en>ja": createTranslator(() => model(EN_JA), every),
+  "en>ja": createTranslator(
+    async () => {
+      const translate = await model(EN_JA);
+      return (sentence) => translate(tidyEnglish(sentence));
+    },
+    { needed: () => true, split: englishSentences, join: "" },
+  ),
 };
 
 // One translation at a time: the model cannot run two at once.

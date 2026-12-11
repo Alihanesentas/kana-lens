@@ -20,8 +20,11 @@ const REMEMBERED = 500;
 const sentences = (text: string) => text.match(/[^。！？!?\n]+[。！？!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
 
 // `needed` picks the sentences worth sending; by default, those with Japanese in them,
-// as given numbers or English the model makes things up.
-export function createTranslator(load: () => Promise<Translate>, needed = hasJapanese): Translate {
+// as given numbers or English the model makes things up. `split` cuts the text into sentences and
+// `join` puts their translations together again: with a space in English, with nothing in Japanese.
+type Options = { needed?: (sentence: string) => boolean; split?: (text: string) => string[]; join?: string };
+
+export function createTranslator(load: () => Promise<Translate>, { needed = hasJapanese, split = sentences, join = " " }: Options = {}): Translate {
   const model = loadOnce(load);
   // The sentences translated so far, the oldest first. The live camera shows the same signs again
   // and again, and a line typed on keeps its first sentences; these need no second translation.
@@ -49,17 +52,17 @@ export function createTranslator(load: () => Promise<Translate>, needed = hasJap
   const translate: Translate = async (text) => {
     const translateOne = await model();
     const results: string[] = [];
-    for (const sentence of sentences(text)) results.push(needed(sentence) ? await translated(sentence, translateOne) : sentence);
-    return results.join(" ");
+    for (const sentence of split(text)) results.push(needed(sentence) ? await translated(sentence, translateOne) : sentence);
+    return results.join(join);
   };
   translate.known = (text) => {
     const results: string[] = [];
-    for (const sentence of sentences(text)) {
+    for (const sentence of split(text)) {
       const answer = needed(sentence) ? known.get(sentence)?.answer : sentence;
       if (answer === undefined) return undefined;
       results.push(answer);
     }
-    return results.join(" ");
+    return results.join(join);
   };
   return translate;
 }

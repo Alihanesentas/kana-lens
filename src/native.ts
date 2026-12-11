@@ -22,7 +22,7 @@ export function nativeTranslator(translation: Translator, from: Language = Langu
   return createTranslator(async () => {
     for (const language of models) await translation.downloadModel({ language });
     return async (text) => (await translation.translate({ text, sourceLanguage: from, targetLanguage: to })).text;
-  }, needed);
+  }, { needed });
 }
 
 type FilePlugin = { save: (file: { name: string; text: string; type: string }) => Promise<void> };

@@ -67,6 +67,13 @@ describe("the translator", () => {
     expect(translate.known!("猫です。鳥です。")).toBeUndefined();
   });
 
+  test("cuts and joins the sentences as it is told", async () => {
+    const model = vi.fn(async (text: string) => `ja:${text}`);
+    const translate = createTranslator(async () => model, { needed: () => true, split: (text) => text.split(". "), join: "" });
+    expect(await translate("It is cold. I stay home")).toBe("ja:It is coldja:I stay home");
+    expect(model.mock.calls).toEqual([["It is cold"], ["I stay home"]]);
+  });
+
   test("forgets the oldest sentences once it holds many", async () => {
     const model = vi.fn(echo);
     const translate = createTranslator(async () => model);
