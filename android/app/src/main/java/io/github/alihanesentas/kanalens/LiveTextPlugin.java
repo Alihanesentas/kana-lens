@@ -35,6 +35,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
@@ -247,6 +249,11 @@ public class LiveTextPlugin extends Plugin {
         reading = true;
     }
 
+    // ML Kit looks for text of the size print usually has. Letters that fill much of the picture,
+    // as on a T-shirt or a shop sign seen up close, it finds only in a smaller copy, so each picture
+    // is also read this many times smaller.
+    private static final int SHRINK = 4;
+
     @OptIn(markerClass = ExperimentalGetImage.class)
     private void read(ImageProxy picture) {
         Image image = picture.getImage();
@@ -260,36 +267,80 @@ public class LiveTextPlugin extends Plugin {
         boolean turned = rotation % 180 != 0;
         int width = turned ? picture.getHeight() : picture.getWidth();
         int height = turned ? picture.getWidth() : picture.getHeight();
-        recognizer
-            .process(InputImage.fromMediaImage(image, rotation))
-            .addOnSuccessListener((text) -> {
-                if (!reading) return;
-                pictureWidth = width;
-                pictureHeight = height;
-                send(text, width, height);
-            })
-            .addOnFailureListener((error) -> Log.w(TAG, "Reading failed", error))
-            .addOnCompleteListener((done) -> picture.close());
+        Bitmap small = shrunk(picture);
+        Task<Text> sharp = recognizer.process(InputImage.fromMediaImage(image, rotation));
+        Task<Text> rough = small == null ? Tasks.<Text>forResult(null) : recognizer.process(InputImage.fromBitmap(small, rotation));
+        Tasks.whenAllComplete(sharp, rough).addOnCompleteListener((done) -> {
+            picture.close();
+            if (small != null) small.recycle();
+            if (!sharp.isSuccessful()) Log.w(TAG, "Reading failed", sharp.getException());
+            if (!reading || !sharp.isSuccessful()) return;
+            pictureWidth = width;
+            pictureHeight = height;
+            Text large = rough.isSuccessful() ? rough.getResult() : null;
+            send(sharp.getResult(), large, width, height);
+        });
     }
 
-    // Hands the page the blocks of text that can be seen on the screen, top to bottom.
-    private void send(Text text, int width, int height) {
+    private static Bitmap shrunk(ImageProxy picture) {
+        try {
+            Bitmap whole = picture.toBitmap();
+            Bitmap small = Bitmap.createScaledBitmap(whole, whole.getWidth() / SHRINK, whole.getHeight() / SHRINK, true);
+            if (small != whole) whole.recycle();
+            return small;
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Could not make the smaller copy", error);
+            return null;
+        }
+    }
+
+    private static Rect grown(Rect box, int times) {
+        return new Rect(box.left * times, box.top * times, box.right * times, box.bottom * times);
+    }
+
+    // A block of text with its box in the pixels of the whole picture.
+    private static final class Found {
+        final Text.TextBlock block;
+        final Rect box;
+        final int times;
+
+        Found(Text.TextBlock block, int times) {
+            this.block = block;
+            this.box = grown(block.getBoundingBox(), times);
+            this.times = times;
+        }
+    }
+
+    // Hands the page the blocks of text that can be seen on the screen, top to bottom:
+    // those read in the whole picture, and the large ones found only in the smaller copy.
+    private void send(Text text, Text large, int width, int height) {
         Rect seen = boxes != null ? boxes.visiblePart(width, height) : new Rect(0, 0, width, height);
+        List<Found> found = new ArrayList<>();
+        for (Text.TextBlock block : text.getTextBlocks()) if (block.getBoundingBox() != null) found.add(new Found(block, 1));
+        int sharp = found.size();
+        if (large != null) {
+            for (Text.TextBlock block : large.getTextBlocks()) {
+                if (block.getBoundingBox() == null) continue;
+                Found big = new Found(block, SHRINK);
+                boolean known = false;
+                for (int i = 0; i < sharp; i++) known |= Rect.intersects(found.get(i).box, big.box);
+                if (known) continue;
+                found.add(big);
+            }
+        }
+        found.sort((a, b) -> a.box.top - b.box.top);
         JSONArray blocks = new JSONArray();
-        List<Text.TextBlock> found = new ArrayList<>(text.getTextBlocks());
-        found.sort((a, b) -> top(a) - top(b));
-        for (Text.TextBlock block : found) {
-            Rect box = block.getBoundingBox();
-            if (box == null || !seen.contains(box.centerX(), box.centerY())) continue;
+        for (Found one : found) {
+            if (!seen.contains(one.box.centerX(), one.box.centerY())) continue;
             // The words too, so the page can box the Japanese of a sign without its English.
             JSONArray words = new JSONArray();
-            for (Text.Line line : block.getLines()) {
+            for (Text.Line line : one.block.getLines()) {
                 for (Text.Element element : line.getElements()) {
                     Rect place = element.getBoundingBox();
-                    if (place != null) words.put(item(element.getText(), place));
+                    if (place != null) words.put(item(element.getText(), grown(place, one.times)));
                 }
             }
-            JSObject item = item(block.getText(), box);
+            JSObject item = item(one.block.getText(), one.box);
             item.put("words", words);
             blocks.put(item);
         }
@@ -308,11 +359,6 @@ public class LiveTextPlugin extends Plugin {
         item.put("right", box.right);
         item.put("bottom", box.bottom);
         return item;
-    }
-
-    private static int top(Text.TextBlock block) {
-        Rect box = block.getBoundingBox();
-        return box == null ? 0 : box.top;
     }
 
     private void stopNow() {
