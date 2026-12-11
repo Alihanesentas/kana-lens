@@ -9,15 +9,15 @@ Cycle: write a failing test → write the least code that passes it → refactor
 - [x] 4. Pronunciation (romaji)
 - [x] 5. Translation (English, from JMdict)
 - [x] 6. User interface
-- [ ] 7. OCR (faked in tests, real one checked by hand on a phone)
+- [x] 7. OCR (faked in tests, real one checked by hand on a phone)
 
 ## To do
 
 - [x] Build the Android app (needs JDK 21; release builds are signed with a key kept outside the repo)
 - [x] Make the repository public, with a README, screenshots and contributor guides
-- [ ] Publish a release with the APK, once the fixed app has been tried on the phone
+- [x] Publish a release with the APK, once the fixed app has been tried on the phone
 - [x] Pronunciation: Google Translate's Japanese voice, online (Kokoro came with the app before, but took three quarters of its size)
-- [ ] Try photo reading and translation on a real phone (finishes step 7). The first try found the dictionary not loading on Android, now fixed
+- [x] Try photo reading and translation on a real phone (finishes step 7). The first try found the dictionary not loading on Android, now fixed
 - [x] Update the README
 - [x] Dark theme, plainer layout and live camera scanning
 - [x] Kanji details, word classes and pronunciation

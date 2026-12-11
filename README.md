@@ -57,7 +57,7 @@ Everything runs on the device except turning English and Turkish into Japanese a
 
 ## Download
 
-The Android app is on the [releases page](https://github.com/Alihanesentas/kana-lens/releases). Download the `.apk` file on the phone and open it; Android asks once to allow installing apps from your browser or file manager. It needs Android 7 or newer. It is not on Google Play.
+The Android app is on the [releases page](https://github.com/Alihanesentas/kana-lens/releases). Download the `.apk` file (about 80 MB) on the phone and open it; Android asks once to allow installing apps from your browser or file manager. It needs Android 7 or newer. It is not on Google Play. Reading Japanese and the dictionary work without a network; listening, and turning English and Turkish into Japanese, need the internet.
 
 The project is young: see [PLAN.md](PLAN.md) for what is done and what is next.
 
