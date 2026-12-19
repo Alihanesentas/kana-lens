@@ -2,6 +2,7 @@ import type { Camera, OpenCamera } from "./camera";
 import { action, element, svgElement } from "./dom";
 import type { Box, Found, ReadPhoto } from "./ocr";
 import { cleanOcrText, japaneseOnly } from "./ocr-text";
+import { around, joinBrokenLines, type Line, type Piece } from "./paragraph";
 import { hasJapanese } from "./script";
 import { steadier } from "./steady";
 
@@ -19,25 +20,41 @@ const LATIN = /\p{Script=Latin}/gu;
 // or no letters at all, as a time or a price. "Tokyoの" is English with a stray kana read in.
 const partOfJapanese = (word: string) => count(word, KANA_AND_KANJI) >= count(word, LATIN);
 
-const around = (boxes: Box[]): Box => ({
-  left: Math.min(...boxes.map((b) => b.left)),
-  top: Math.min(...boxes.map((b) => b.top)),
-  right: Math.max(...boxes.map((b) => b.right)),
-  bottom: Math.max(...boxes.map((b) => b.bottom)),
-});
+const height = (b: Box) => b.bottom - b.top;
 
-// The Japanese of each text found. A block is one sign or paragraph, so its lines are joined.
+// The lines a block's words stand on, top to bottom, leaving out those with no Japanese.
+// A line keeps its English here, as it counts for how far the line reaches.
+function japaneseLines(words: Found[]): Line[] {
+  const lines: { text: string; box: Box }[][] = [];
+  for (const { text, box } of words) {
+    if (!box) continue;
+    const before = lines.at(-1)?.at(-1)?.box;
+    const same = before && (box.top + box.bottom) / 2 < before.bottom && box.left >= before.left;
+    if (same) lines.at(-1)!.push({ text, box });
+    else lines.push([{ text, box }]);
+  }
+  return lines
+    .filter((line) => line.some((w) => partOfJapanese(w.text) && hasJapanese(w.text)))
+    .map((line) => ({ box: around(line.map((w) => w.box)), height: Math.max(...line.map((w) => height(w.box))) }));
+}
+
+// The Japanese of each text found. A block is one sign or paragraph, so its lines are joined,
+// and so are blocks that are the lines of one sentence.
 // When the words of a block are known, the box is drawn around its Japanese words only,
 // not around the English written next to them.
 export function japaneseTexts(found: Found[]): Found[] {
-  return found.flatMap(({ text, box, words }) => {
+  const pieces = found.flatMap(({ text, box, words }): Piece[] => {
     const kept = words?.filter((w) => partOfJapanese(w.text));
     const source = kept ? kept.map((w) => w.text).join(" ") : text;
     const japanese = japaneseOnly(cleanOcrText(source)).replaceAll("\n", "");
     if (!hasJapanese(japanese)) return [];
     const boxes = kept?.flatMap((w) => (w.box ? [w.box] : []));
-    return [{ text: japanese, box: boxes?.length ? around(boxes) : box }];
+    const raw = source.trim();
+    // Without the words only a text of a single line tells where its line is.
+    const lines = words?.length ? japaneseLines(words) : box && !raw.includes("\n") ? [{ box, height: height(box) }] : [];
+    return [{ found: { text: japanese, box: boxes?.length ? around(boxes) : box }, raw, first: lines[0], last: lines.at(-1) }];
   });
+  return joinBrokenLines(pieces);
 }
 
 type Heard = {
