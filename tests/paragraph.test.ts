@@ -35,6 +35,10 @@ describe("putting the lines of one sentence back together", () => {
     expect(texts([two, third])).toEqual(["明日は友達と一緒に新しい映画を見に行く予定なので楽しみです"]);
   });
 
+  test("joins lines set far apart", () => {
+    expect(texts([first, line("映画を見に行く予定なので", 100, 196), line("楽しみです", 100, 292)])).toHaveLength(1);
+  });
+
   test("joins centred lines", () => {
     expect(texts([first, line("映画を見に行く", 200, 170)])).toEqual(["明日は友達と一緒に新しい映画を見に行く"]);
   });

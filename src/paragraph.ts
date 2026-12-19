@@ -11,7 +11,8 @@ const LIST_ITEM = /^(?:[・•●○■□◆◇▶※*＊①-⑳-]|[\d０-９]+
 const HIRAGANA = /\p{Script=Hiragana}/u;
 
 // All of these are counted in letters, as a letter is about as wide as it is high.
-const WIDEST_GAP = 1;
+// Lines set twice as far apart as usual were read with gaps of up to 1.7 letters.
+const WIDEST_GAP = 1.8;
 const OVERLAP = 0.5;
 const ALIGNED = 1.5;
 // A line is broken where the next word no longer fits, so it ends about this near the right edge.
