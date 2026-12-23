@@ -69,6 +69,12 @@ speak.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? online
 // Loads the model while the page opens, so the first sentence does not wait for it.
 translate("猫").catch(console.error);
 
+const shapes = async () => {
+  const response = await fetch("/strokes/index.json");
+  if (!response.ok) throw new Error(`Kanji shapes request failed: ${response.status}`);
+  return response.json();
+};
+
 startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const json = async (path: string) => {
     const response = await fetch(path);
@@ -86,4 +92,4 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
   return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
-}, { translate, toJapanese, toEnglish, readPhoto, live, speak, store: localStorage, saveFile: native ? saveWithAndroid : undefined });
+}, { translate, toJapanese, toEnglish, readPhoto, live, speak, shapes, store: localStorage, saveFile: native ? saveWithAndroid : undefined });

@@ -1,6 +1,7 @@
 import { deviceCamera, type OpenCamera } from "./camera";
 import { card, expandable, type Engine } from "./cards";
 import { action, element } from "./dom";
+import { drawPanel, type LoadShapes } from "./draw-kanji";
 import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
 import { recentTexts, savedPanel } from "./lists";
@@ -38,6 +39,8 @@ export type Options = {
   // The phone's own live camera; without it the browser camera and `readPhoto` are used.
   live?: Source;
   speak?: Speak;
+  // The strokes of all kanji, to find one by drawing it.
+  shapes?: LoadShapes;
   store?: Store;
   // Where exported and backed-up files go; the browser downloads them.
   saveFile?: SaveFile;
@@ -46,7 +49,7 @@ export type Options = {
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
+  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, shapes, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -98,10 +101,13 @@ export async function startApp(
   chart.addEventListener("toggle", () => {
     if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
   });
-  const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
+  let engine: Engine;
+  // Drawn kanji are added to the Japanese text, one after another.
+  const drawing = shapes && drawPanel(shapes, (char) => engine?.kanji?.(char)?.frequency, (char) => fill((from === "ja" ? input.value : "") + char));
+  if (drawing) drawing.hidden = true;
+  const extras = [recent?.node, savedList?.node, drawing, chart].filter((n): n is HTMLElement => Boolean(n));
   root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, found, results);
 
-  let engine: Engine;
   try {
     engine = await load();
   } catch (error) {
@@ -113,6 +119,7 @@ export async function startApp(
   status.textContent = "";
   input.disabled = false;
   scan?.enable();
+  if (drawing) drawing.hidden = false;
   // One translator for each line, so each keeps its own answer while the others change.
   const translations: ((text: string) => HTMLElement)[] = [];
   // Hiding the readings lets the reader test themself; the choice outlives each new sentence.

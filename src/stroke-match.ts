@@ -12,18 +12,18 @@ const COUNT = 24;
 const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + gap(points[i]!, p), 0);
 
-// The same line as `COUNT` points, evenly spaced, so two strokes can be compared point by point
+// The same line as `count` points, evenly spaced, so two strokes can be compared point by point
 // however fast each part was drawn.
-function evenly(points: Point[]): Point[] {
-  const step = lengthOf(points) / (COUNT - 1);
-  if (step === 0) return Array.from({ length: COUNT }, () => points[0]!);
+export function evenly(points: Point[], count = COUNT): Point[] {
+  const step = lengthOf(points) / (count - 1);
+  if (step === 0) return Array.from({ length: count }, () => points[0]!);
   const even: Point[] = [points[0]!];
   let left = step;
   for (let i = 1; i < points.length; i++) {
     let from = points[i - 1]!;
     const to = points[i]!;
     let part = gap(from, to);
-    while (part >= left && even.length < COUNT - 1) {
+    while (part >= left && even.length < count - 1) {
       const t = left / part;
       from = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
       even.push(from);
