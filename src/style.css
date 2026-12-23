@@ -172,6 +172,14 @@ textarea {
 .saved button.remove:hover { color: var(--seal); }
 .sentence { padding: 1rem 0 1.25rem; }
 
+/* Drawing a kanji to find it: what it may be on top, the paper below. */
+.draw-kanji { margin-top: 1rem; }
+.draw-kanji summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.draw-kanji .candidates { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.25rem; min-height: 3rem; margin: 0.5rem 0; }
+.draw-kanji .candidates button { padding: 0.25rem 0; font-size: 1.5rem; font-weight: 400; line-height: 1.5; }
+.draw-kanji .tools { justify-content: center; margin-top: 0.25rem; }
+.pad .line { fill: none; stroke: var(--kanji); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
 /* The kana chart, opened from below the box. */
 details.kana { margin-top: 1rem; }
 details.kana summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
