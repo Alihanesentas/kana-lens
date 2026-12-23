@@ -49,6 +49,12 @@ export function savedWords(store: Store) {
       if (words.some((w) => w.surface === word.surface)) write(words.filter((w) => w.surface !== word.surface));
       else write([word, ...words], word);
     },
+    // Several at once, before the older ones; a word already here is left as it is. Gives how many were added.
+    addAll(list: SavedWord[]): number {
+      const missing = list.filter((word) => !words.some((w) => w.surface === word.surface));
+      if (missing.length > 0) write([...missing, ...words]);
+      return missing.length;
+    },
     remove: (surface: string) => write(words.filter((w) => w.surface !== surface)),
     // The words to ask now.
     due: (now = Date.now()) => words.filter((w) => (w.due ?? 0) <= now),
