@@ -162,6 +162,15 @@ describe("the whole sentence", () => {
     expect(sentence.textContent).not.toContain("r-。");
   });
 
+  test("lists how its numbers are read", async () => {
+    const app = await open();
+    app.type("猫 3匹");
+    const numbers = app.root.querySelector(".sentence .numbers")!;
+    expect(numbers.textContent).toContain("さんびき");
+    app.type("猫");
+    expect(app.root.querySelector(".numbers")).toBeNull();
+  });
+
   test("is hidden when there is no text", async () => {
     const app = await open();
     app.type("猫");
