@@ -378,6 +378,14 @@ describe("stroke order", () => {
     expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBe("true");
   });
 
+  test("can be practised by hand", async () => {
+    const app = await openWith("東");
+    const write = [...app.root.querySelectorAll<HTMLButtonElement>(".parts button")].find((b) => b.textContent === "Write")!;
+    write.click();
+    expect(app.root.querySelector(".parts li .writing [role=status]")!.textContent).toBe("Stroke 1 of 2");
+    expect(app.root.querySelector("article")!.getAttribute("aria-expanded")).toBe("true");
+  });
+
   test("shows the plain character when there is no stroke data", async () => {
     const app = await openWith("鬱");
     expect(drawing(app.root)).toBeNull();

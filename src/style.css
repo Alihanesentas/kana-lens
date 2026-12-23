@@ -369,6 +369,37 @@ svg.strokes { display: block; width: 100%; height: 100%; }
 .parts .readings { color: var(--muted); font-size: 0.875rem; }
 .parts .okurigana { opacity: 0.55; }
 .parts .strokes { color: var(--muted); font-size: 0.75rem; }
+/* Writing by hand: a square of practice paper under the character. */
+.parts li:has(.writing) { flex-wrap: wrap; }
+.parts li:has(.writing) > div:not(.writing) { flex: 1; }
+.parts button.write { margin-top: 0.375rem; }
+.writing { flex: 1 0 100%; cursor: default; }
+/* A finger on the paper draws and does not scroll the page. */
+svg.pad {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 18rem;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  touch-action: none;
+  cursor: crosshair;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pad path, .pad .hand { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; }
+.pad .guide { stroke: var(--line); stroke-width: 0.5; stroke-dasharray: 2 2; }
+.pad .ghost path { stroke: var(--line); }
+.pad .written path { stroke: var(--kanji); }
+.pad .hand { stroke: var(--seal); }
+.pad .hint path { stroke: var(--seal); stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.6; animation: draw 0.8s ease-in-out forwards; }
+.writing [role="status"] { margin: 0.5rem 0; font-size: 0.875rem; text-align: center; }
+.writing .tools { justify-content: center; }
+@media (prefers-reduced-motion: reduce) {
+  .pad .hint path { animation: none; stroke-dashoffset: 0; }
+}
+
 /* Short messages at the bottom of the screen. */
 .toast, .notice {
   position: fixed;
