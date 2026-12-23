@@ -503,6 +503,16 @@ describe("the structure of the sentence", () => {
     ]);
   });
 
+  test("can be practised by putting its particles back", async () => {
+    const particle = { ...word("は", "助詞"), detail: "係助詞" };
+    const app = await open(async () => ({ ...engine, split: () => [word("猫"), particle, word("好き")] }));
+    app.type("猫は好き");
+    [...app.root.querySelectorAll("button")].find((b) => b.textContent === "Particles")!.click();
+    expect(app.root.querySelector(".sentence .practice .text")!.textContent).toBe("猫＿好き");
+    app.type("猫は好き。");
+    expect(app.root.querySelector(".practice")).toBeNull();
+  });
+
   test("lights the words and cards of a phrase while it is pointed at", async () => {
     const said = (surface: string, pos: string, detail: string) => ({ ...word(surface, pos), detail });
     const app = await open(async () => ({
