@@ -22,8 +22,13 @@ const named = (forms: string[]): Form[] => forms.map((form, i) => ({ label: LABE
 // The te-form is the past form with た/だ turned into て/で.
 const teOf = (past: string) => past.slice(0, -1) + (past.endsWith("だ") ? "で" : "て");
 
-function verb(base: string, type: string): string[] | undefined {
-  if (type === "一段") {
+// Alone, without a sentence around them, the tokenizer takes these for godan verbs (すります for する).
+const ALONE: Record<string, string> = { する: "サ変・スル", くる: "カ変・クル", いる: "一段" };
+
+function verb(base: string, given: string): string[] | undefined {
+  const type = ALONE[base] ?? given;
+  // くれる has a type of its own, 一段・クレル, for its command form only.
+  if (type.startsWith("一段")) {
     const stem = base.slice(0, -1);
     return [base, stem + "ます", stem + "ない", stem + "た", stem + "て"];
   }

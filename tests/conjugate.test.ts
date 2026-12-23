@@ -27,6 +27,23 @@ describe("conjugating verbs", () => {
     expect(forms(base, type)).toEqual(expected);
   });
 
+  // Alone, without a sentence around them, the tokenizer takes these for godan verbs.
+  test.each([
+    ["する", "五段・ラ行", ["する", "します", "しない", "した", "して"]],
+    ["くる", "五段・ラ行", ["くる", "きます", "こない", "きた", "きて"]],
+    ["いる", "五段・ラ行", ["いる", "います", "いない", "いた", "いて"]],
+  ])("%s standing alone", (base, type, expected) => {
+    expect(forms(base, type)).toEqual(expected);
+  });
+
+  test("くれる, which IPADIC gives a type of its own", () => {
+    expect(forms("くれる", "一段・クレル")).toEqual(["くれる", "くれます", "くれない", "くれた", "くれて"]);
+  });
+
+  test("要る written with its kanji stays a godan verb", () => {
+    expect(forms("要る", "五段・ラ行")).toEqual(["要る", "要ります", "要らない", "要った", "要って"]);
+  });
+
   test("names each form", () => {
     expect(conjugate("飲む", "五段・マ行", "動詞")!.map((f) => f.label)).toEqual([
       "dictionary",
