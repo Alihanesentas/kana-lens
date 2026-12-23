@@ -3,7 +3,8 @@ export type Speak = ((text: string) => void) & { prepare?: (texts: string[]) => 
 
 export type Player = { play: (audio: Blob) => void; stop: () => void };
 
-export function audioPlayer(): Player {
+// `rate` is asked for each sound: 1 is as spoken, less is slower.
+export function audioPlayer(rate: () => number = () => 1): Player {
   let audio: HTMLAudioElement | undefined;
   const stop = () => {
     if (!audio) return;
@@ -16,6 +17,8 @@ export function audioPlayer(): Player {
     play: (sound) => {
       stop();
       audio = new Audio(URL.createObjectURL(sound));
+      audio.preservesPitch = true;
+      audio.playbackRate = rate();
       audio.play().catch(console.error);
     },
   };
