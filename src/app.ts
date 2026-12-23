@@ -96,7 +96,7 @@ export async function startApp(
   chart.className = "kana";
   chart.append(element("summary", "Kana chart"));
   chart.addEventListener("toggle", () => {
-    if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
+    if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak, store));
   });
   const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
   root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, found, results);
