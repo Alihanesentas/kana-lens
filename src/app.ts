@@ -15,6 +15,7 @@ import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import { TranslationError } from "./google";
+import { saveAllButton } from "./save-all";
 import { wordClasses } from "./word-class";
 import type { Entry } from "./dictionary";
 import type { Word } from "./words";
@@ -154,6 +155,10 @@ export async function startApp(
     const row = element("div", "", "cards");
     row.append(...cards);
     node.append(whole, row);
+    const saveAll = saved && saveAllButton(words, engine.lookup, saved, () =>
+      cards.forEach((node, j) => node.querySelector("button.save")?.setAttribute("aria-pressed", String(saved.has(words[j]!.surface)))),
+    );
+    if (saveAll) row.before(saveAll);
     link(whole, cards);
     return node;
   }

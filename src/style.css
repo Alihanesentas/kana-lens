@@ -239,6 +239,8 @@ details.kanji-chart summary { color: var(--muted); font-size: 0.75rem; text-tran
   border-radius: 3px;
 }
 .passage .number + .sentence { padding-top: 0.5rem; }
+button.save-all { margin-bottom: 0.625rem; }
+button.save-all:disabled { opacity: 1; color: var(--seal); border-color: var(--seal); }
 /* The word cards of a text sit in one row that scrolls sideways. */
 .cards {
   display: flex;
