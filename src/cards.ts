@@ -14,7 +14,8 @@ import type { Word } from "./words";
 export type Engine = {
   split: (text: string) => Word[];
   lookup: (word: Word) => Entry[];
-  kanji?: (char: string) => Kanji | undefined;
+  // `all` is every kanji there is, for the chart by school grade.
+  kanji?: ((char: string) => Kanji | undefined) & { all?: Kanji[] };
   strokes?: LoadStrokes;
   // Japanese words for an English one, best first.
   find?: (english: string) => Entry[];
