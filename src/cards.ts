@@ -10,6 +10,7 @@ import { scriptOf } from "./script";
 import type { Speak } from "./speech";
 import type { LoadStrokes, Strokes } from "./strokes";
 import type { Word } from "./words";
+import { writeButton } from "./writing";
 
 export type Engine = {
   split: (text: string) => Word[];
@@ -127,7 +128,9 @@ function kanjiPart(char: string, kanji?: Kanji, speak?: Speak, strokes?: LoadStr
   const big = element("span", char, "char");
   big.lang = "ja";
   strokes?.(char).then((found) => {
-    if (found?.paths.length) big.replaceWith(strokeButton(char, found));
+    if (!found?.paths.length) return;
+    big.replaceWith(strokeButton(char, found));
+    info.append(writeButton(char, found, node));
   });
   const info = element("div");
   if (!kanji) {
@@ -195,6 +198,7 @@ function kanaPart(sound: string, speak?: Speak, strokes?: LoadStrokes): HTMLElem
       if (!found?.paths.length) return;
       big.replaceWith(strokeButton(sound, found));
       info.lastElementChild!.append(` · ${found.paths.length} ${found.paths.length === 1 ? "stroke" : "strokes"}`);
+      info.append(writeButton(sound, found, node));
     });
   }
   if (speak && !mark) node.append(listenButton(speak, sound, `Listen to ${sound}`));
