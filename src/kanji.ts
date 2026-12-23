@@ -42,7 +42,7 @@ export function toKanji(characters: KanjidicCharacter[]): Kanji[] {
   });
 }
 
-export function createKanjiLookup(list: Kanji[]): (char: string) => Kanji | undefined {
+export function createKanjiLookup(list: Kanji[]): ((char: string) => Kanji | undefined) & { all: Kanji[] } {
   const index = new Map(list.map((kanji) => [kanji.char, kanji]));
-  return (char) => index.get(char);
+  return Object.assign((char: string) => index.get(char), { all: list });
 }

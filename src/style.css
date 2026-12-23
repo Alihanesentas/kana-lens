@@ -189,6 +189,16 @@ button.kana.katakana .char { color: var(--katakana); }
 .romaji { color: var(--muted); }
 .translation { margin-top: 0.5rem; font-size: 1.0625rem; }
 
+/* The kanji of a school grade, those known in green. */
+details.kanji-chart { margin-top: 1rem; }
+details.kanji-chart summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.kanji-chart .known-line { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.kanji-chart .count { color: var(--muted); font-size: 0.8125rem; }
+.kanji-chart .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: 0.25rem; }
+.kanji-chart .cells button { padding: 0.25rem 0; font-size: 1.375rem; font-weight: 400; line-height: 1.5; background: var(--raised); }
+.kanji-chart .cells button:hover { border-color: var(--muted); }
+.kanji-chart .cells button.known { color: var(--hiragana); border-color: var(--hiragana); }
+
 /* Word cards sit three to a row; more rows follow below. */
 /* Each text read gets its own part of the page, numbered like its box in the viewfinder. */
 .passage + .passage { margin-top: 0.75rem; border-top: 1px solid var(--line); }
