@@ -344,6 +344,13 @@ describe("the forms of a verb or adjective", () => {
     ]);
   });
 
+  test("have more of them folded away below", async () => {
+    const app = await open(async () => engine2);
+    app.type("たべる");
+    app.root.querySelector("article")!.click();
+    expect(app.root.querySelector(".more-forms")!.textContent).toContain("たべました");
+  });
+
   test("are not offered for a word that does not change", async () => {
     const app = await open(async () => engine2);
     app.type("ねこ");

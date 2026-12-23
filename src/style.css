@@ -354,6 +354,12 @@ article[aria-expanded="true"] { grid-column: 1 / -1; border-color: var(--seal); 
 .forms th { padding: 0.25rem 1.25rem 0.25rem 0; color: var(--muted); font-size: 0.75rem; font-weight: 500; text-align: left; }
 .forms td { padding: 0.25rem 0; }
 .forms tr + tr { border-top: 1px solid var(--line); }
+.more-forms { margin: 0 0.75rem 0.75rem; cursor: default; }
+.more-forms summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.more-forms table { margin-top: 0.375rem; border-collapse: collapse; font-size: 0.9375rem; }
+.more-forms th { padding: 0.25rem 1.25rem 0.25rem 0; color: var(--muted); font-size: 0.75rem; font-weight: 500; text-align: left; }
+.more-forms td { padding: 0.25rem 0; }
+.more-forms tr + tr { border-top: 1px solid var(--line); }
 .parts {
   display: grid;
   gap: 0.5rem;

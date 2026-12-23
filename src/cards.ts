@@ -4,6 +4,7 @@ import type { Entry } from "./dictionary";
 import { action, element, listenButton, svgElement, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
+import { moreForms } from "./more-forms";
 import { toRomaji } from "./romaji";
 import type { SavedWords } from "./saved";
 import { scriptOf } from "./script";
@@ -236,6 +237,8 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
     if (!open) return;
     const more = element("div", "", "more");
     if (forms) more.append(formsTable(forms));
+    const others = moreForms(word, engine.lookup(word));
+    if (others) more.append(others);
     if (chars.length > 0) {
       const list = element("ul", "", "parts");
       list.append(
