@@ -11,6 +11,7 @@ import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
 import { nativeSource } from "./scanner";
 import { audioPlayer, findVoicevox, rememberedSpeech, voicevoxSpeech, type Speak } from "./speech";
+import { slowerAgain } from "./voice-speed";
 import { workerTranslator } from "./translator";
 import { loadWordSplitter } from "./words";
 import "./style.css";
@@ -35,7 +36,7 @@ if (native && "caches" in window) void caches.delete("transformers-cache");
 // Google's voice speaks, over the internet. In the browser VOICEVOX speaks instead when it runs on
 // this computer, as it sounds more natural still.
 const VOICEVOX = "http://localhost:50021";
-const player = audioPlayer();
+const player = audioPlayer(() => paced.rate());
 const voiceNote = document.createElement("p");
 voiceNote.className = "notice";
 voiceNote.setAttribute("role", "status");
@@ -63,8 +64,11 @@ voicevox.then((voice) => {
   credit.textContent = `Voice: VOICEVOX:${voice.name}`;
   thanks.prepend(credit);
 });
-const speak: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? online)(text));
-speak.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? online).prepare?.(texts));
+const either: Speak = (text) => void voicevox.then(() => (speakWithVoicevox ?? online)(text));
+either.prepare = (texts) => void voicevox.then(() => (speakWithVoicevox ?? online).prepare?.(texts));
+
+const paced = slowerAgain(either);
+const speak = paced.speak;
 
 // Loads the model while the page opens, so the first sentence does not wait for it.
 translate("猫").catch(console.error);
