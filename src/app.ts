@@ -4,6 +4,7 @@ import { action, element } from "./dom";
 import { drawPanel, type LoadShapes } from "./draw-kanji";
 import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
+import { kanjiPanel } from "./kanji-chart";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
 import { romajiToKana, wordsForKana } from "./romaji-input";
@@ -118,6 +119,11 @@ export async function startApp(
   }
 
   status.textContent = "";
+  if (engine.kanji?.all) {
+    const panel = kanjiPanel(engine.kanji.all, fill, store);
+    chart.after(panel);
+    input.addEventListener("input", () => (panel.hidden = input.value.trim() !== ""));
+  }
   input.disabled = false;
   scan?.enable();
   if (drawing) drawing.hidden = false;
