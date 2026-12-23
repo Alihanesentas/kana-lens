@@ -6,6 +6,7 @@ import { phrases } from "./phrases";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import type { Word } from "./words";
+import { particleButton } from "./particle-practice";
 
 // The words in the order they appear, with whatever lies between them kept as plain text.
 function annotate(text: string, words: Word[]): Node[] {
@@ -87,6 +88,12 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   const mix = scriptMix(text);
   if (mix) node.append(mix);
   if (tools.translation) node.append(tools.translation);
+  const particles = particleButton(text.trim(), words, node);
+  if (particles) {
+    const row = element("div", "", "tools");
+    row.append(particles);
+    node.append(row);
+  }
   return node;
 }
 
