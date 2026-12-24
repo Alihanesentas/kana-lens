@@ -53,6 +53,14 @@ describe("more forms of verbs", () => {
     expect(moreFormsOf("いる", "五段・ラ行", "動詞", "to be")).toBeUndefined();
   });
 
+  test.each([
+    ["やってくる", "カ変・クル", "やってきました", "やってこなかった", "やってこられる", "やってこい", "やってくるな"],
+    ["やって来る", "カ変・来ル", "やって来ました", "やって来なかった", "やって来られる", "やって来い", "やって来るな"],
+  ])("of %s, with what comes before 来る kept", (base, type, past, negative, can, command, dont) => {
+    const found = forms(base, type);
+    expect([found["polite past"], found["past negative"], found["can"], found["command"], found["do not"]]).toEqual([past, negative, can, command, dont]);
+  });
+
   test("of くれる and ある, which lack some or say them another way", () => {
     expect(forms("くれる", "一段・クレル")["command"]).toBe("くれ");
     const aru = forms("ある", "五段・ラ行");
@@ -82,6 +90,16 @@ describe("more forms of verbs", () => {
 });
 
 describe("more forms of adjectives", () => {
+  test("do not offer かわいそう, which is no longer to look cute but pitiful", () => {
+    expect(Object.keys(forms("かわいい", "形容詞・イ段", "形容詞"))).not.toContain("looks");
+    expect(Object.keys(forms("可愛い", "形容詞・アウオ段", "形容詞"))).not.toContain("looks");
+  });
+
+  test("of 気持ちいい, which ends in いい, and かわいい, which only looks so", () => {
+    expect(forms("気持ちいい", "不変化型", "形容詞")).toMatchObject({ "polite past": "気持ちよかったです", "adverb": "気持ちよく", "looks": "気持ちよさそう", "noun": "気持ちよさ" });
+    expect(forms("かわいい", "形容詞・イ段", "形容詞")).toMatchObject({ "polite past": "かわいかったです", "adverb": "かわいく" });
+  });
+
   test("of an い adjective", () => {
     expect(forms("高い", "形容詞・アウオ段", "形容詞")).toEqual({
       "polite negative": "高くないです",

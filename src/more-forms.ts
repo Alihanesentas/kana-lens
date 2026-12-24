@@ -59,6 +59,9 @@ function typeOf(base: string, type: string): string | undefined {
 }
 
 function verb(base: string, given: string, meaning: string): [string, string | undefined][] | undefined {
+  // やってくる changes as くる does, after やって.
+  const before = given.startsWith("カ変") ? base.slice(0, -2) : "";
+  if (before) return verb(base.slice(-2), given, meaning)?.map(([label, form]) => [label, form && before + form]);
   const type = typeOf(base, given);
   const everyday = type && conjugate(base, type, "動詞")?.map((f) => f.form);
   const rest = type && changing(base, type);
@@ -87,11 +90,14 @@ function verb(base: string, given: string, meaning: string): [string, string | u
   ];
 }
 
-function adjective(base: string): [string, string][] | undefined {
+function adjective(base: string, type: string): [string, string | undefined][] | undefined {
   if (!base.endsWith("い")) return undefined;
-  const stem = base === "いい" ? "よ" : base.slice(0, -1);
+  // いい borrows its forms from よい, also at the end of 気持ちいい, which IPADIC says does not change.
+  const fromYoi = base === "いい" || (base.endsWith("いい") && type === "不変化型");
+  const stem = fromYoi ? base.slice(0, -2) + "よ" : base.slice(0, -1);
   // よい and ない take さ before そう and すぎる; only ない does so for both.
-  const looks = stem + (["よ", "な"].includes(stem) ? "さそう" : "そう");
+  // かわいそう is a word of its own: pitiful.
+  const looks = ["かわい", "可愛"].includes(stem) ? undefined : stem + (fromYoi || ["よ", "な"].includes(stem) ? "さそう" : "そう");
   const too = stem + (stem === "な" ? "さすぎる" : "すぎる");
   return [
     ["polite negative", stem + "くないです"],
@@ -107,7 +113,7 @@ function adjective(base: string): [string, string][] | undefined {
 }
 
 export function moreFormsOf(base: string, type: string, pos: string, meaning: string): Form[] | undefined {
-  const forms = pos === "動詞" ? verb(base, type, meaning) : pos === "形容詞" ? adjective(base) : undefined;
+  const forms = pos === "動詞" ? verb(base, type, meaning) : pos === "形容詞" ? adjective(base, type) : undefined;
   return forms?.flatMap(([label, form]) => (form ? [{ label, form }] : []));
 }
 
