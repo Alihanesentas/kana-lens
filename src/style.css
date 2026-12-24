@@ -313,6 +313,13 @@ article.lit { border-color: var(--seal); }
 }
 .phrase .text { font-size: 1rem; }
 .phrase .role { color: var(--seal); font-size: 0.6875rem; white-space: nowrap; }
+/* Grammar of several words, folded away under the phrases. */
+.patterns { margin-top: 0.75rem; }
+.patterns summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.patterns ul { margin: 0.375rem 0 0; padding: 0; list-style: none; }
+.patterns li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; padding: 0.375rem 0; border-top: 1px solid var(--line); }
+.patterns .pattern { color: var(--seal); }
+.patterns .meaning { flex-basis: 100%; font-size: 0.875rem; }
 
 /* How the numbers of the sentence are read: the number, its kana, and below them romaji and meaning. */
 .numbers { margin: 0.75rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
