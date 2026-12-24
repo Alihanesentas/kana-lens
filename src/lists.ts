@@ -1,4 +1,5 @@
 // What stays on the device: recent texts and saved words, with review, export and backup.
+import { ENOUGH, findField } from "./find-saved";
 import { action, element, listenButton, withReadings } from "./dom";
 import type { SaveFile } from "./files";
 import { question, wayPicker, type Way } from "./review-ways";
@@ -121,6 +122,8 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
   // The word last played on its own, so drawing the panel again does not repeat it.
   let played: SavedWord | undefined;
 
+  let query = "";
+
   function listView(words: SavedWord[]): HTMLElement[] {
     const list = element("ul");
     for (const word of words) {
@@ -143,7 +146,9 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
       action("Review", () => startReview(false), "toggle"),
     );
     buttons.querySelector("button")!.title = "A file for Anki";
-    return [buttons, list];
+    if (words.length <= ENOUGH) return [buttons, list];
+    const find = findField(words, [...list.children] as HTMLElement[], query, (typed) => (query = typed));
+    return [buttons, find, list];
   }
 
   function emptyView(): HTMLElement[] {
