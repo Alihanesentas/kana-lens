@@ -9,6 +9,8 @@ export const fileOf = (written: string): number => (written.codePointAt(0) ?? 0)
 // How a compound is read and what it means, by how it is written.
 export type File = Record<string, [kana: string, meaning: string]>;
 
+// How many files are kept in memory, those used last. All of them would take some 60 MB on a phone.
+export const KEPT = 48;
 const LONGEST = 12;
 const SPELLINGS = 2;
 // 男湯 is one, but two characters with kana are mostly a word with its ending.
@@ -43,7 +45,8 @@ export function compounds(base: string, fetch = globalThis.fetch): Compounds {
         return true;
       });
       loading.set(file, answer);
-      answer.catch(() => loading.delete(file));
+      const done = () => loading.delete(file);
+      answer.then(done, done);
     }
     return answer;
   };
@@ -59,8 +62,15 @@ export function compounds(base: string, fetch = globalThis.fetch): Compounds {
     load: async (words) => {
       // One starts where another word comes right after, which no particle or ending is.
       const starts = words.filter((word, i) => i < words.length - 1 && word.pos !== "助詞" && word.pos !== "助動詞" && word.pos !== "記号");
-      const wanted = [...new Set(starts.map((word) => fileOf(word.surface)))].filter((file) => !files.has(file));
-      const answers = await Promise.allSettled(wanted.map(load));
+      const wanted = [...new Set(starts.map((word) => fileOf(word.surface)))];
+      // A map keeps its order, so those set again now are the last to go.
+      for (const file of wanted) {
+        const kept = files.get(file);
+        if (kept && files.delete(file)) files.set(file, kept);
+      }
+      const answers = await Promise.allSettled(wanted.filter((file) => !files.has(file)).map(load));
+      const spare = Math.max(0, files.size - Math.max(KEPT, wanted.length));
+      for (const file of [...files.keys()].slice(0, spare)) files.delete(file);
       return answers.some((answer) => answer.status === "fulfilled");
     },
   };
