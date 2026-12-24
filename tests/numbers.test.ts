@@ -74,6 +74,15 @@ describe("dates and times", () => {
     expect(meanings("0時")).toEqual(["0:00"]);
   });
 
+  test("are read when only signs stand between their numbers, as on labels and posters", () => {
+    expect(readings("賞味期限 2026.12.31")).toEqual(["2026.12.31 にせんにじゅうろくねんじゅうにがつさんじゅういちにち"]);
+    expect(meanings("2026/1/4 2026-01-20")).toEqual(["January 4, 2026", "January 20, 2026"]);
+    expect(readings("12/24(木)開催")).toEqual(["12/24 じゅうにがつにじゅうよっか"]);
+    expect(meanings("１／５（祝）まで")).toEqual(["January 5"]);
+    // Half, a version, a phone number or no such day.
+    for (const text of ["1/2", "2026.13.01", "2026/2/30", "2026.1.4.5", "0120-12-31", "1/2(半分)"]) expect(numbersIn(text)).toEqual([]);
+  });
+
   test("are left alone when there is no such day or time", () => {
     expect(meanings("2月31日")).not.toContain("February 31");
     expect(readings("3:75")).toEqual([]);
@@ -140,6 +149,22 @@ describe("sizes and lengths", () => {
 });
 
 describe("numbers in a text", () => {
+  test("written with kanji are read when nothing else can be meant", () => {
+    expect(readings("駅から十五分かかる")).toEqual(["十五分 じゅうごふん"]);
+    expect(readings("三十分以内")).toEqual(["三十分 さんじゅっぷん"]);
+    expect(readings("二十歳未満")).toEqual(["二十歳 はたち"]);
+    expect(readings("十分間待つ")).toEqual(["十分間 じゅっぷんかん"]);
+    expect(readings("三日間有効")).toEqual(["三日間 みっかかん"]);
+    // 十分 alone is most often "enough", and 五分五分 is fifty-fifty.
+    expect(readings("十分です")).toEqual([]);
+    // A count right after another: once a day is told by both.
+    expect(readings("一日三回、食後に")).toEqual(["一日 いちにち", "三回 さんかい"]);
+    expect(readings("約三十分")).toEqual(["三十分 さんじゅっぷん"]);
+    expect(readings("毎日十時間寝る")).toEqual(["十時間 じゅうじかん"]);
+    // Two or three, not twenty-three.
+    for (const text of ["二三日", "四五人", "二、三人"]) expect(readings(text)).not.toContainEqual(expect.stringContaining("じゅう"));
+  });
+
   test("come in the order they stand", () => {
     expect(readings("令和6年4月1日、ビール2本で1,200円")).toEqual([
       "令和6年4月1日 れいわろくねんしがつついたち",
@@ -161,6 +186,10 @@ describe("numbers in a text", () => {
     expect(numbersIn("1".repeat(5000) + "x")).toEqual([]);
     expect(numbersIn("一".repeat(5000))).toEqual([]);
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  test("are looked for quickly in a long run of counts", () => {
+    expect(numbersIn("一日".repeat(20000))).toHaveLength(20000);
   });
 
   test("leave out a decade and 一時 in a longer word, and take a full year as a year", () => {

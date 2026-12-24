@@ -97,7 +97,7 @@ const COUNTERS: Record<string, Counter> = {
   丁目: { reading: "ちょうめ", sound: "s", one: "block", named: true },
   秒: { reading: "びょう", one: "second" },
   分: { reading: "ふん", sound: "h", one: "minute", digitsOnly: true },
-  分間: { reading: "ふんかん", sound: "h", one: "minute", digitsOnly: true },
+  分間: { reading: "ふんかん", sound: "h", one: "minute" },
   時間: { reading: "じかん", last: CLOCK, one: "hour" },
   日: { reading: "にち", whole: daysCounted, one: "day" },
   日間: { reading: "にちかん", whole: Object.fromEntries(Object.entries(daysCounted).map(([n, said]) => [n, said + "かん"])), one: "day" },
@@ -234,6 +234,23 @@ const date: Find = (text) => {
   }
   return { length: whole.length, reading: reading + dayOfMonth(day), meaning: `${name} ${day}${year ? `, ${year}` : ""}` };
 };
+
+const SLASHED = /^([12]\d{3})([./-])(\d{1,2})\2(\d{1,2})(?![\d./-]*\d)/;
+// Without a year only a day of the week tells it from a half or a score: 12/24(木).
+const WITH_WEEKDAY = /^(\d{1,2})\/(\d{1,2})(?=\s?\([月火水木金土日祝](?:[・祝]|\)))/;
+
+const dateInSigns: Find = (text) => {
+  const full = SLASHED.exec(text);
+  const short = full ? null : WITH_WEEKDAY.exec(text);
+  const found = full ?? short;
+  if (!found) return undefined;
+  const year = full ? `${full[1]}年` : "";
+  const [month, day] = found.slice(-2).map(Number) as [number, number];
+  if (day < 1 || day > (LONGEST_DAY[month - 1] ?? 0)) return undefined;
+  const read = date(`${year}${month}月${day}日`);
+  return read && { ...read, length: found[0].length };
+};
+
 const TIME = new RegExp(`^(午前|午後)?(?:(\\d{1,2}):(\\d{2})(?![\\d:])|(${NUMBER})時(?!間)(?:(半)|(${NUMBER})分(?!間))?)`);
 
 const time: Find = (text) => {
@@ -297,8 +314,13 @@ const counted: Find = (text) => {
   if (n === undefined) return undefined;
   const counter = COUNTERS[name!.replace(MONTH_COUNTER, "か月")]!;
   if (hasKanji(written!)) {
-    // Written with kanji, a number is often part of a longer word: 二人三脚, 三日月.
-    if (counter.digitsOnly || startsWithKanji(text.slice(whole.length))) return undefined;
+    // 二三日 is two or three days, not 23.
+    if (written!.length === 2 && KANJI_DIGITS.indexOf(written![1]!) === KANJI_DIGITS.indexOf(written![0]!) + 1) return undefined;
+    // Written with a single kanji it is often part of a longer word: 二人三脚, 三日月. 三日間, 二十歳
+    // and 一日 with another count after it (一日三回) are not.
+    const rest = text.slice(whole.length);
+    const alone = written!.length > 1 || name!.endsWith("間");
+    if (!alone && (counter.digitsOnly || (startsWithKanji(rest) && !COUNTED.test(rest)))) return undefined;
   }
   if (name === "つ" && (n < 1 || n > 9)) return undefined;
   if (name === "年" && text[whole.length] === "代") return undefined;
@@ -327,8 +349,10 @@ function meaningOf(n: number, name: string, counter: Counter, { before, half, nt
   return `${grouped(n)} ${plural(n, counter)}`;
 }
 
+// Words written with kanji that a number may follow.
+const LEADS_IN = /(約|毎日|徒歩|最大|最低|合計)$/;
 const PRICE = new RegExp(`^${NUMBER}円`);
-const FINDERS: Find[] = [date, time, yen, measure, counted];
+const FINDERS: Find[] = [dateInSigns, date, time, yen, measure, counted];
 
 // Full-width digits and signs as plain ones. Each stays one character, so places in the text hold.
 const plain = (text: string) =>
@@ -344,7 +368,8 @@ export function numbersIn(original: string): NumberNote[] {
     // 数百円 is some hundreds, and 十 in 赤十字 counts nothing. A price may follow any other word.
     const inside = /^[〇一二三四五六七八九十百千万億]/.test(rest) && /\p{Script=Han}/u.test(before) && notes.at(-1)?.text.at(-1) !== before;
     const price = PRICE.test(rest) && !/[数何幾]/.test(before);
-    const match = inside && !price ? undefined : FINDERS.map((find) => find(rest)).find(Boolean);
+    const led = inside && LEADS_IN.test(text.slice(Math.max(0, at - 2), at));
+    const match = inside && !price && !led ? undefined : FINDERS.map((find) => find(rest)).find(Boolean);
     if (match) {
       notes.push({
         text: original.slice(at, at + match.length),
