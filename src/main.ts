@@ -9,6 +9,7 @@ import { audioThroughServer, googleVoice } from "./google-voice";
 import { audioOnPhone, isNative, LiveText, saveWithAndroid, translateWithMlKit } from "./native";
 import { readWithTesseract } from "./ocr";
 import { createReverseDictionary } from "./reverse";
+import { restLoader } from "./rest-words";
 import { nativeSource } from "./scanner";
 import { audioPlayer, findVoicevox, rememberedSpeech, voicevoxSpeech, type Speak } from "./speech";
 import { slowerAgain } from "./voice-speed";
@@ -96,5 +97,7 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
   let reverse: ((english: string) => Entry[]) | undefined;
   const find = (english: string) =>
     (reverse ??= createReverseDictionary(words, { frequency: (char) => findKanji(char)?.frequency }))(english);
-  return { split, lookup: createDictionary(words), kanji: findKanji, strokes: strokeLoader("/strokes"), find };
+  const lookup = createDictionary(words);
+  const rest = restLoader("/words", lookup, lookup.add);
+  return { split, lookup, rest, kanji: findKanji, strokes: strokeLoader("/strokes"), find };
 }, { translate, toJapanese, toEnglish, readPhoto, live, speak, shapes, store: localStorage, saveFile: native ? saveWithAndroid : undefined });

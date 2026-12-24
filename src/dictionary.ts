@@ -1,4 +1,5 @@
 import { toKatakana } from "./script";
+import { fileOf } from "./rest-words";
 import type { Word } from "./words";
 import { usualFirst } from "./usual-words";
 
@@ -71,7 +72,10 @@ function together(a: string, b: string): number {
   return a === b ? Infinity : n;
 }
 
-export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
+// `add` takes in a file of the rest of the dictionary; it tells only of words that had no entry.
+export type Dictionary = ((word: Word) => Entry[]) & { add: (entries: Entry[], file: number) => void };
+
+export function createDictionary(entries: Entry[]): Dictionary {
   const index = new Map<string, Entry[]>();
   for (const entry of entries) {
     for (const spelling of new Set([...entry.kanji, ...entry.kana])) {
@@ -80,9 +84,19 @@ export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
       else index.set(spelling, [entry]);
     }
   }
+  const rest = new Map<string, Entry[]>();
+  const add: Dictionary["add"] = (more, file) => {
+    for (const entry of more) {
+      for (const spelling of new Set([...entry.kanji, ...entry.kana])) {
+        // The entry is in the files of its other spellings as well.
+        if (index.has(spelling) || fileOf(spelling) !== file) continue;
+        rest.set(spelling, [...(rest.get(spelling) ?? []), entry]);
+      }
+    }
+  };
 
-  return (word) => {
-    let found = index.get(word.base) ?? index.get(word.surface) ?? [];
+  const lookup = (word: Word): Entry[] => {
+    let found = index.get(word.base) ?? index.get(word.surface) ?? rest.get(word.base) ?? rest.get(word.surface) ?? [];
     // Grammar words share their spelling with unrelated nouns, such as は and 羽.
     const role = word.pos === "助詞" ? "particle" : word.pos === "助動詞" ? "auxiliary" : null;
     if (role) {
@@ -103,4 +117,5 @@ export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
       .map(({ entry }) => entry);
     return role ? sorted : usualFirst(sorted, word, (written) => index.get(written) ?? []);
   };
+  return Object.assign(lookup, { add });
 }

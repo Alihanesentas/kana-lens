@@ -12,6 +12,7 @@ import type { SavedWords } from "./saved";
 import { scriptOf } from "./script";
 import type { Speak } from "./speech";
 import type { LoadStrokes, Strokes } from "./strokes";
+import type { LoadRest } from "./rest-words";
 import type { Word } from "./words";
 import { writeButton } from "./writing";
 
@@ -23,6 +24,8 @@ export type Engine = {
   strokes?: LoadStrokes;
   // Japanese words for an English one, best first.
   find?: (english: string) => Entry[];
+  // Has `lookup` know more of the words it finds nothing for, if there is more to know.
+  rest?: LoadRest;
 };
 
 const BOOKMARK =
