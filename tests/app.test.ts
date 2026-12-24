@@ -1553,3 +1553,32 @@ describe("backing up saved words", () => {
     expect(app.kept()).toEqual([dog]);
   });
 });
+
+describe("romaji in the Japanese box", () => {
+  const cat = { kanji: ["猫"], kana: ["ねこ"], meanings: ["cat"] };
+  const withCat: Engine = { ...engine, lookup: (w) => (w.base === "ねこ" ? [cat] : []) };
+  const offered = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".found button")];
+
+  test("offers the kana and the words it can mean, in place of cards", async () => {
+    const app = await open(async () => withCat);
+    app.type("neko");
+    expect(offered(app.root).map((b) => b.textContent)).toEqual(["猫ねこcat", "ねこas typed, in kana"]);
+    expect(app.cards()).toEqual([]);
+  });
+
+  test("reads the word that is chosen", async () => {
+    const app = await open(async () => withCat);
+    app.type("neko");
+    offered(app.root)[0]!.click();
+    expect(app.root.querySelector("textarea")!.value).toBe("猫");
+    expect(app.cards()).toHaveLength(1);
+    expect(offered(app.root)).toEqual([]);
+  });
+
+  test("leaves other text as it was", async () => {
+    const app = await open(async () => withCat);
+    app.type("hello");
+    expect(offered(app.root)).toEqual([]);
+    expect(app.cards()).toHaveLength(1);
+  });
+});

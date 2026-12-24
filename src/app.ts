@@ -5,9 +5,10 @@ import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
+import { romajiToKana, wordsForKana } from "./romaji-input";
 import { savedWords, type Store } from "./saved";
 import { scanner, webSource, type Source } from "./scanner";
-import { hasJapanese } from "./script";
+import { hasJapanese, toKatakana } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
@@ -22,7 +23,7 @@ export type { Store } from "./saved";
 export type Language = "ja" | "en" | "tr";
 
 const LANGUAGES: { code: Language; name: string; placeholder: string }[] = [
-  { code: "ja", name: "日本語", placeholder: "日本語を入力 / Type Japanese text" },
+  { code: "ja", name: "日本語", placeholder: "日本語を入力 / Type Japanese text or romaji" },
   { code: "en", name: "English", placeholder: "Type English to see it in Japanese" },
   { code: "tr", name: "Türkçe", placeholder: "Japoncasını görmek için Türkçe yazın" },
 ];
@@ -175,7 +176,7 @@ export async function startApp(
   let asked = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   // Dictionary words for what was typed, each opening as Japanese when chosen.
-  function showFound(english: string, entries: Entry[]) {
+  function showFound(typed: string, entries: Entry[]) {
     found.replaceChildren();
     if (entries.length === 0) return;
     const list = element("div", "", "list");
@@ -189,7 +190,15 @@ export async function startApp(
       button.append(word, kana, element("span", entry.meanings[0]!, "meaning"));
       list.append(button);
     }
-    found.append(element("p", `Japanese words for “${english}”`, "label"), list);
+    found.append(element("p", `Japanese words for “${typed}”`, "label"), list);
+  }
+
+  // Romaji is offered as the words it can mean, and as kana for what the dictionary does not list.
+  function showRomaji(typed: string, kana: string) {
+    const lookup = (said: string) => engine.lookup({ surface: said, base: said, reading: toKatakana(said), romaji: typed, pos: "名詞" });
+    const entries = wordsForKana(kana, lookup, (char) => engine.kanji?.(char)?.frequency);
+    const listed = entries.some((entry) => !entry.kanji[0] && entry.kana[0] === kana);
+    showFound(typed, listed ? entries : [...entries, { kanji: [], kana: [kana], meanings: ["as typed, in kana"] }]);
   }
 
   async function lookUp(text: string, mine: number) {
@@ -244,6 +253,8 @@ export async function startApp(
     clearTimeout(waiting);
     status.textContent = "";
     found.replaceChildren();
-    read(input.value);
+    const kana = romajiToKana(input.value);
+    if (kana) showRomaji(input.value.trim(), kana);
+    read(kana ? "" : input.value);
   });
 }
