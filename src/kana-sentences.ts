@@ -14,6 +14,15 @@ const KATAKANA = /^[\p{Script=Katakana}ー]{2,}$/u;
 const PENALTY = 1000;
 // Sounds that are nearly always two words: はい、そう and not 配送, じゃあ、また and not 数多.
 const TWO_WORDS = new Set(["はいそう", "あまた"]);
+// Rare words that hardly ever are what is written, but everyday ones side by side: めが is 目が and no
+// mega, くねる the end of はやくねる.
+const SELDOM = new Set(["めが", "きが", "じする", "くねる", "かいひ", "のき", "てにもつ", "でかく", "かかん", "いひ", "ちちと", "かと", "はつ", "むい", "ふつ", "にくが"]);
+const UNLIKELY = 8000;
+// Nouns of a single sound, which no entry of the splitter's has in kana but as particles and endings.
+const SHORT: Record<string, string> = { め: "目", て: "手", は: "歯", せ: "背", き: "木", ひ: "日", え: "絵", じ: "字", ち: "血" };
+const SHORT_PENALTY = 1500;
+const DAYS = ["ふつか", "みっか", "よっか", "むいか", "ようか", "ここのか", "とおか", "はつか"];
+const DAY_COST = 3500;
 const LONGEST = 10;
 const [AT_ONCE, REST] = [500, 20];
 const KINDS = ["名詞", "形容詞", "副詞", "感動詞"];
@@ -55,7 +64,7 @@ function offer(sounds: Map<string, Offered[]>, { viterbi_builder: { trie }, toke
   // あに is here an adverb of old texts.
   const known = (sound: string) =>
     sound !== "あに" &&
-    entriesOf(sound).some(({ features: [, pos, detail, , , , form] }) => detail === "副詞可能" || pos === "形容詞" || pos === "副詞" || (pos === "動詞" && form === "基本形"));
+    entriesOf(sound).some(({ features: [, pos, detail, , , , form] }) => detail === "副詞可能" || (pos === "形容詞" && detail === "自立") || pos === "副詞" || (pos === "動詞" && form === "基本形"));
   // デパート is typed as depaato, which gives でぱーと.
   const loans = kana.filter((k) => KATAKANA.test(k) && !kana.includes(toHiragana(k)));
   const written = [...kanji, ...loans];
@@ -86,6 +95,15 @@ function offer(sounds: Map<string, Offered[]>, { viterbi_builder: { trie }, toke
 export function offerKana(parts: SplitterParts, entries: Entry[]) {
   const sounds = new Map<string, Offered[]>();
   for (const sound of countedInKana().keys()) sounds.set(sound, [ownNoun(parts.unknown_dictionary, COUNTED_COST)]);
+  for (const day of DAYS) sounds.set(day, [ownNoun(parts.unknown_dictionary, DAY_COST)]);
+  for (const [sound, kanji] of Object.entries(SHORT)) {
+    const place = parts.viterbi_builder.trie.lookup(kanji);
+    const dictionary = parts.token_info_dictionary;
+    const id = (dictionary.target_map[place] ?? []).map(Number).find((i) => dictionary.getFeatures(String(i)).includes(",名詞,一般"));
+    if (id === undefined) continue;
+    const at = (offset: number) => dictionary.dictionary.getShort(id + offset);
+    sounds.set(sound, [{ id, left: at(0), right: at(2), cost: at(4) + SHORT_PENALTY, type: "KNOWN" }]);
+  }
   let next = 0;
   const learn = (until: number) => {
     for (; next < Math.min(until, entries.length); next++) offer(sounds, parts, entries[next]!);
@@ -106,6 +124,8 @@ export function offerKana(parts: SplitterParts, entries: Entry[]) {
     for (const node of lattice.nodes_end_at.flat()) {
       if (!node || node.type === "BOS") continue;
       if (SMALL.test(node.surface_form) || TWO_WORDS.has(node.surface_form)) node.cost += NEVER;
+      // ともだちにあう meets a friend, who does not suit anyone: 似合う follows は, も or よく.
+      else if (SELDOM.has(node.surface_form) || (node.surface_form === "にあう" && node.start_pos > 1 && !/[はもく]/.test(text[node.start_pos - 2]!))) node.cost += UNLIKELY;
       else if (node.type === "UNKNOWN") {
         for (let length = 1; length < Math.min(node.length, LONGEST); length++) {
           lattice.append(new ViterbiNode(node.name, node.cost + GROWTH * (length - 1), node.start_pos, length, "UNKNOWN", node.left_id, node.right_id, node.surface_form.slice(0, length)));
@@ -116,8 +136,9 @@ export function offerKana(parts: SplitterParts, entries: Entry[]) {
     }
     const chars = [...text];
     for (let from = 0; from < chars.length; from++) {
-      for (let to = from + 2; to <= Math.min(from + LONGEST, chars.length); to++) {
+      for (let to = from + 1; to <= Math.min(from + LONGEST, chars.length); to++) {
         const sound = chars.slice(from, to).join("");
+        if (SELDOM.has(sound)) continue;
         for (const { id, left, right, cost, type } of sounds.get(sound) ?? []) {
           lattice.append(new ViterbiNode(id, cost, from + 1, to - from, type, left, right, sound));
         }

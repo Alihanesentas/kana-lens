@@ -1,6 +1,6 @@
 // The word cards and what they open to: forms, kanji and stroke order.
 import { conjugate, type Form } from "./conjugate";
-import type { Entry } from "./dictionary";
+import { meaningsOf, type Entry } from "./dictionary";
 import { action, element, listenButton, svgElement, withReadings } from "./dom";
 import { moreMeanings } from "./more-meanings";
 import { groupByScript } from "./group";
@@ -61,13 +61,13 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
   const line = element("div", "", "word");
   line.append(title);
   if (speak) line.append(listenButton(speak, word.spoken ?? word.surface, `Listen to ${word.surface}`));
-  const firstMeaning = entries.flatMap((e) => e.meanings)[0] ?? word.meaning ?? word.notes?.[0] ?? "";
+  const firstMeaning = meaningsOf(word, entries)[0] ?? word.notes?.[0] ?? "";
   if (saved) line.append(saveButton(saved, word, firstMeaning));
   const head = element("div", "", "head");
   head.append(line, element("p", word.romaji, "romaji"), element("p", kind, "class"));
   const body = element("div", "", "body");
   node.append(head, body);
-  const scripts = element("p", [...new Set(segments.map((s) => s.script))].join(" + "), "script");
+  const scripts = element("p", [...new Set(segments.map((s) => s.script))].filter((s) => s !== "other").join(" + "), "script");
 
   const notes = word.notes ?? [];
   if (notes.length > 0) body.append(element("p", notes.join(" · "), "grammar"));
@@ -77,14 +77,13 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
     return node;
   }
 
-  const meanings = entries.flatMap((e) => e.meanings).slice(0, 3);
-  if (meanings.length === 0 && word.meaning) meanings.push(word.meaning);
+  const meanings = meaningsOf(word, entries).slice(0, 3);
   if (meanings.length === 0) {
     const label = word.pos === "助動詞" ? "Grammar ending" : "No meaning found";
     body.prepend(element("p", label, "empty"));
   } else {
     const list = element("ul");
-    list.append(...[...new Set(meanings)].map((m) => element("li", m)));
+    list.append(...meanings.map((m) => element("li", m)));
     body.prepend(list);
   }
   body.append(scripts);

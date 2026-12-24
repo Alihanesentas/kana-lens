@@ -64,6 +64,11 @@ function meantFirst(meanings: string[], word: Word): string[] {
   return first ? [first, ...meanings.filter((meaning) => meaning !== first)] : meanings;
 }
 
+// All that a word means, what it brings itself first: 三日 is three days before it is the third.
+export const meaningsOf = (word: Word, entries: Entry[]): string[] => [
+  ...new Set([...(word.meaning ? [word.meaning] : []), ...entries.flatMap((entry) => entry.meanings)]),
+];
+
 // How far two readings go together from their start: a conjugated form shares only that with its
 // dictionary form, フッテ with フル.
 function together(a: string, b: string): number {
@@ -102,6 +107,8 @@ export function createDictionary(entries: Entry[]): Dictionary {
     if (role) {
       found = found.flatMap((e) => (e[role] ? [{ ...e, meanings: meantFirst(e[role], word) }] : []));
     }
+    // A word that brings its own meaning is read one way only: 五分 as ごふん is no half, which is ごぶ.
+    if (word.meaning && word.base === word.surface) found = found.filter((e) => e.kana.some((k) => toKatakana(k) === word.reading));
     // Readings arrive in katakana while the dictionary mostly uses hiragana.
     const conjugated = word.base !== word.surface;
     const match = (e: Entry) => {

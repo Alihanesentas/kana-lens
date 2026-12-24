@@ -19,6 +19,8 @@ const COMPARED = /^(いい|良い|よい|悪い|早い|速い|安い|高い|好�
 
 const BLOOMS = /^(花|桜|つぼみ|蕾|傘|会|差|心|本)$/;
 const DOOR = /^(店|お店|銀行|郵便局|図書館|デパート|スーパー|窓|ドア|扉|戸|門|玄関)$/;
+const TRAVEL = /^(歩い?|歩く|徒歩|車|バス|電車|自転車|タクシー|走っ?|走る|走って)$/;
+const PLACE = /^(道|場所|所|ところ|公園|山|森|通り|路地|街|町|駅|夜道|山道)$/;
 const PERSON = /(人|者|客|員|一人|二人|大人|年寄り|女性|男性)$/;
 
 // 店は十時に開く: what opens is told further on.
@@ -90,8 +92,6 @@ export function readingInContext(tokens: Token[], i: number): string | undefined
       return after === "湯" ? "オンナ" : undefined;
     case "男":
       return after === "湯" ? "オトコ" : undefined;
-    case "行き":
-      return pos === "名詞" && tokens[i - 1]?.pos === "名詞" ? "ユキ" : undefined;
     case "小人":
       return nearby(/大人|円|料金/) ? "ショウニン" : undefined;
     case "々":
@@ -100,13 +100,33 @@ export function readingInContext(tokens: Token[], i: number): string | undefined
     case "鶏":
       return nearby(/揚げ|揚|焼|肉|料理|定食|スープ/) ? "トリ" : undefined;
     case "一":
-      return after === "丁" ? "イッ" : undefined;
+      return after === "丁" ? "イッ" : after === "口" ? "ヒト" : undefined;
+    case "十分":
+      // Ten minutes of walking or driving, and not enough of it.
+      return (/^[てで]$/.test(before) && TRAVEL.test(about)) || (/^(約|あと|およそ)$/.test(before) && after !== "な") ? "ジュップン" : undefined;
+    case "表":
+      return after === "に" && /^(出|立)/.test(said(i + 2)) ? "オモテ" : undefined;
+    case "米":
+      // On its own it is rice, and America only in the news.
+      return tokens.length === 1 ? "コメ" : undefined;
+    case "人気":
+      return after === "の" && said(i + 2) === "ない" && PLACE.test(said(i + 3)) ? "ヒトケ" : undefined;
+    case "行き止まり":
+      return "イキドマリ";
+    // この先行き止まり is cut in the wrong place.
+    case "先行き":
+      return after === "止まり" ? "サキイキ" : undefined;
+    case "行き":
+      return pos === "名詞" && tokens[i - 1]?.pos === "名詞" ? "ユキ" : undefined;
+    case "止まり":
+      return before === "先行き" ? "ドマリ" : undefined;
     case "夜中":
       return "ヨナカ";
     case "試":
       return after === "着" ? "シ" : undefined;
     case "薬":
-      return before === "風邪" ? "グスリ" : undefined;
+      // 頭痛薬 is やく, but what comes after how often it is taken stands alone.
+      return before === "風邪" ? "グスリ" : /[回錠日度]$/.test(before) ? "クスリ" : undefined;
     case "物":
       return before === "洗濯" ? "モノ" : undefined;
     case "唐":

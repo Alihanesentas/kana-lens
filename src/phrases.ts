@@ -30,7 +30,8 @@ function follows(word: Word): boolean {
 // 東京 + 駅 is one noun, but a time word such as 明日 stands alone; 勉強 + する is one verb.
 const compounds = (last: Word, next: Word) =>
   (last.pos === "名詞" && next.pos === "名詞" && last.detail !== "副詞可能" && next.detail !== "副詞可能") ||
-  (last.detail === "サ変接続" && next.pos === "動詞" && next.base === "する");
+  // 営業時間 is one as well, though 時間 alone can say when.
+  (last.detail === "サ変接続" && ((next.pos === "動詞" && next.base === "する") || next.surface === "時間"));
 
 function roleOf(words: Word[]): string | undefined {
   const particles = words.filter((w) => w.pos === "助詞" && w.detail !== "終助詞" && w.detail !== "接続助詞");

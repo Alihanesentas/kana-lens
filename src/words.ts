@@ -7,11 +7,12 @@ import { everydayReadings } from "./everyday-readings";
 import { grammarNote } from "./grammar";
 import { joinCounted } from "./how-many";
 import { asWritten, offerKana } from "./kana-sentences";
+import { inContext } from "./meanings-in-context";
 import { joinNumbers, type NumberToken } from "./number-words";
 import { toRomaji } from "./romaji";
 import { asUsual } from "./usual-words";
 
-// `meaning` is there for a number with its counter, which no dictionary lists. `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it. `mark` is the punctuation after the word, once it has been left out.
+// `meaning` is there for a number with its counter, which no dictionary lists, and for a verb that means something of its own with its noun. `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it. `mark` is the punctuation after the word, once it has been left out.
 export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; pronunciation?: string; notes?: string[]; meaning?: string; mark?: string };
 
 type Token = NumberToken & { notes?: string[] };
@@ -75,7 +76,7 @@ export function loadWordSplitter(dicPath: string, read?: ReadFile): Promise<Spli
       if (error || !tokenizer) return reject(error);
       const split = (text: string) => {
         const tokens = joinNumbers(text, asUsual(joinCounted(asWritten(text, tokenizer.tokenize(text))))).filter((t) => t.surface_form.trim() !== "");
-        return joinCutWords(tokens).map(toWord);
+        return inContext(joinCutWords(tokens).map(toWord));
       };
       resolve(Object.assign(split, { learn: (entries: Entry[]) => offerKana(tokenizer as Tokenizer & SplitterParts, entries) }));
     };

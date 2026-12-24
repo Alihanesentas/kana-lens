@@ -1,5 +1,5 @@
 // Saving the words of a text in one go, in place of card by card.
-import type { Entry } from "./dictionary";
+import { meaningsOf, type Entry } from "./dictionary";
 import { action } from "./dom";
 import { toRomaji } from "./romaji";
 import type { SavedWord, SavedWords } from "./saved";
@@ -21,9 +21,9 @@ const shared = (a: string, b: string) => {
 function inDictionaryForm(word: Word, entries: Entry[]): SavedWord | undefined {
   const readings = entries.flatMap((entry) => entry.kana.map((kana) => ({ reading: toKatakana(kana), meaning: entry.meanings[0] ?? "" })));
   if (readings.length === 0) return undefined;
-  if (word.base === word.surface) return { surface: word.surface, reading: word.reading, romaji: word.romaji, meaning: readings[0]!.meaning };
+  if (word.base === word.surface) return { surface: word.surface, reading: word.reading, romaji: word.romaji, meaning: meaningsOf(word, entries)[0]! };
   const best = readings.reduce((a, b) => (shared(b.reading, word.reading) > shared(a.reading, word.reading) ? b : a));
-  return { surface: word.base, reading: best.reading, romaji: toRomaji(best.reading), meaning: best.meaning };
+  return { surface: word.base, reading: best.reading, romaji: toRomaji(best.reading), meaning: word.meaning ?? best.meaning };
 }
 
 // Each with the sentence of the text it stands in, when there is a text.
