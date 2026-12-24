@@ -1,6 +1,7 @@
 // The whole sentence: furigana, romaji, the script mix and the translation.
 import { action, element, listenButton, withReadings } from "./dom";
 import { groupByScript } from "./group";
+import { numberList } from "./number-list";
 import { phrases } from "./phrases";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
@@ -81,6 +82,8 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   buttons.append(tools.furiganaToggle());
   line.append(buttons);
   node.append(line, element("p", romaji, "romaji"), structure(words));
+  const numbers = numberList(text, tools.speak);
+  if (numbers) node.append(numbers);
   const mix = scriptMix(text);
   if (mix) node.append(mix);
   if (tools.translation) node.append(tools.translation);
