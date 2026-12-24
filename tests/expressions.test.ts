@@ -25,6 +25,9 @@ const lookup = createDictionary([
   entry("今日は", "こんにちは", "hello"),
   entry("", "そうです", "that is so"),
   entry("事がある", "ことがある", "to have occurred"),
+  entry("何時から", "いつから", "since when"),
+  entry("その方", "そのかた", "that person"),
+  entry("食べられる", "たべられる", "to be able to eat"),
   entry("関係者", "かんけいしゃ", "person concerned"),
   entry("関係者以外", "かんけいしゃいがい", "all but those concerned"),
 ]);
@@ -37,6 +40,13 @@ describe("words that mean something together", () => {
     ["やきとりをください", ["やきとり やきとり yakitori"]],
   ])("are found in %s", (text, expected) => {
     expect(found(text)).toEqual(expected);
+  });
+
+  test("are not found where the same letters mean something else", () => {
+    expect(found("会議は何時からですか")).toEqual([]);
+    expect(found("その方がいい")).toEqual([]);
+    expect(found("その方に聞く")).toEqual(["その方 その方 that person"]);
+    expect(found("肉は食べられません")).toEqual([]);
   });
 
   test("the longest goes before its parts, and each is told once", () => {

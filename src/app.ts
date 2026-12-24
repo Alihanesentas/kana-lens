@@ -127,6 +127,12 @@ export async function startApp(
     return button;
   };
 
+  function meansTogether(word: Word): Entry[] {
+    const found = engine.lookup(word);
+    const compound = found.length > 0 ? undefined : engine.compounds?.find(word.base);
+    return compound ? [compound] : found;
+  }
+
   // A line of text with its sentence above and its word cards in a row below.
   function passage(text: string, words: Word[], i: number, count: number): HTMLElement {
     const node = element("section", "", "passage");
@@ -136,8 +142,14 @@ export async function startApp(
     }
     const translation = translate && (translations[i] ??= translator(translate))(text);
     const whole = sentence(text, words, { translation, speak, furiganaToggle });
-    const together = expressionList(words, engine.lookup, { speak, saved });
-    if (together) whole.querySelector(".phrases")!.after(together);
+    const tell = () => {
+      const together = expressionList(words, meansTogether, { speak, saved });
+      whole.querySelector(".expressions")?.remove();
+      if (together) whole.querySelector(".phrases")!.after(together);
+    };
+    // With what is known at once, and again when more has been fetched.
+    tell();
+    void engine.compounds?.load(words).then((more) => more && tell());
     const kinds = wordClasses(words);
     const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved), w, engine, speak));
     const row = element("div", "", "cards");

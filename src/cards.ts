@@ -9,6 +9,7 @@ import type { SavedWords } from "./saved";
 import { scriptOf } from "./script";
 import type { Speak } from "./speech";
 import type { LoadStrokes, Strokes } from "./strokes";
+import type { Compounds } from "./compounds";
 import type { LoadRest } from "./rest-words";
 import type { Word } from "./words";
 
@@ -21,6 +22,7 @@ export type Engine = {
   find?: (english: string) => Entry[];
   // Has `lookup` know more of the words it finds nothing for, if there is more to know.
   rest?: LoadRest;
+  compounds?: Compounds;
 };
 
 const BOOKMARK =
