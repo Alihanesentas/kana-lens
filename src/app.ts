@@ -1,3 +1,4 @@
+import { expressionList } from "./expressions";
 import { deviceCamera, type OpenCamera } from "./camera";
 import { card, expandable, type Engine } from "./cards";
 import { action, element } from "./dom";
@@ -157,6 +158,8 @@ export async function startApp(
     }
     const translation = translate && (translations[i] ??= translator(translate))(text);
     const whole = sentence(text, words, { translation, speak, furiganaToggle });
+    const together = expressionList(words, engine.lookup, { speak, saved });
+    if (together) whole.querySelector(".phrases")!.after(together);
     const kinds = wordClasses(words);
     const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved && savedFrom(saved, text)), w, engine, speak));
     const row = element("div", "", "cards");
