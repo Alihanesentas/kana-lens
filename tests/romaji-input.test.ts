@@ -111,6 +111,19 @@ describe("words for kana", () => {
     expect(find("okasan")).toEqual(["おかあさん"]);
   });
 
+  test("are found when ん before a vowel or y was typed without its mark", () => {
+    const entry = (kanji: string[], kana: string): Entry => ({ kanji, kana: [kana], meanings: [kana] });
+    const words = [entry(["原因"], "げんいん"), entry(["芸人"], "げいにん"), entry(["恋愛"], "れんあい"), entry(["親友"], "しんゆう"), entry(["本屋"], "ほんや"), entry(["記念"], "きねん"), entry(["禁煙"], "きんえん")];
+    const find = (kana: string) => words.filter((e) => e.kana[0] === kana);
+    const found = (romaji: string) => wordsForKana(romajiToKana(romaji)!, find).map((e) => e.kanji[0]);
+    expect(found("genin")).toEqual(["原因"]);
+    expect(found("renai")).toEqual(["恋愛"]);
+    expect(found("shinyuu")).toEqual(["親友"]);
+    expect(found("honya")).toEqual(["本屋"]);
+    // What is said as typed comes first.
+    expect(found("kinen")).toEqual(["記念", "禁煙"]);
+  });
+
   test("does not guess at the long vowels of a whole sentence", () => {
     const lookup = vi.fn(() => []);
     wordsForKana(romajiToKana("watashi wa mainichi gakkou e ikimasu")!, lookup);
