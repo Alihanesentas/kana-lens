@@ -1,4 +1,5 @@
 // The whole sentence: furigana, romaji, the script mix and the translation.
+import { patternList } from "./patterns";
 import { action, element, listenButton, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import { phrases } from "./phrases";
@@ -83,6 +84,8 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   node.append(line, element("p", romaji, "romaji"), structure(words));
   const mix = scriptMix(text);
   if (mix) node.append(mix);
+  const patterns = patternList(words);
+  if (patterns) node.querySelector(".phrases")!.after(patterns);
   if (tools.translation) node.append(tools.translation);
   return node;
 }
