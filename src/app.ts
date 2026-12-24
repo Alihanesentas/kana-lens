@@ -4,6 +4,7 @@ import { action, element } from "./dom";
 import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
 import { kanjiPanel } from "./kanji-chart";
+import { knownKanji, markReadings, onlyNewToggle } from "./known-kanji";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
 import { savedWords, type Store } from "./saved";
@@ -117,6 +118,11 @@ export async function startApp(
     chart.after(panel);
     input.addEventListener("input", () => (panel.hidden = input.value.trim() !== ""));
   }
+  const known = knownKanji(store);
+  engine.known = known;
+  const onlyNew = onlyNewToggle(root, known, store);
+  // Readings come with every sentence, card and list, some of them later.
+  new MutationObserver(() => markReadings(results, known)).observe(results, { childList: true, subtree: true });
   input.disabled = false;
   scan?.enable();
   // One translator for each line, so each keeps its own answer while the others change.
@@ -141,6 +147,7 @@ export async function startApp(
     }
     const translation = translate && (translations[i] ??= translator(translate))(text);
     const whole = sentence(text, words, { translation, speak, furiganaToggle });
+    whole.querySelector(".line .tools")!.append(onlyNew());
     const kinds = wordClasses(words);
     const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved), w, engine, speak));
     const row = element("div", "", "cards");

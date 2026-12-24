@@ -4,6 +4,7 @@ import type { Entry } from "./dictionary";
 import { action, element, listenButton, svgElement, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
+import { knownButton, type KnownKanji } from "./known-kanji";
 import { toRomaji } from "./romaji";
 import type { SavedWords } from "./saved";
 import { scriptOf } from "./script";
@@ -19,6 +20,7 @@ export type Engine = {
   strokes?: LoadStrokes;
   // Japanese words for an English one, best first.
   find?: (english: string) => Entry[];
+  known?: KnownKanji;
 };
 
 const BOOKMARK =
@@ -242,6 +244,9 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
             : kanaPart(c, speak, engine.strokes),
         ),
       );
+      chars.forEach((char, i) => {
+        if (engine.known && scriptOf([...char][0]!) === "kanji") list.children[i]!.append(knownButton(char, engine.known));
+      });
       more.append(list);
     }
     node.append(more);
