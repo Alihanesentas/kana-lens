@@ -19,6 +19,7 @@ import { saveAllButton } from "./save-all";
 import { wordClasses } from "./word-class";
 import { spelling, type Entry } from "./dictionary";
 import type { Word } from "./words";
+import { savedFrom } from "./seen-in";
 
 export type { Engine } from "./cards";
 export type { Store } from "./saved";
@@ -151,7 +152,7 @@ export async function startApp(
     const translation = translate && (translations[i] ??= translator(translate))(text);
     const whole = sentence(text, words, { translation, speak, furiganaToggle });
     const kinds = wordClasses(words);
-    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved), w, engine, speak));
+    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved && savedFrom(saved, text)), w, engine, speak));
     const row = element("div", "", "cards");
     row.append(...cards);
     node.append(whole, row);

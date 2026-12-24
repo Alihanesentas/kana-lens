@@ -151,6 +151,8 @@ textarea {
 .review .front button.listen svg { width: 2rem; height: 2rem; }
 .review .answer { display: grid; justify-items: center; gap: 0.125rem; }
 .review .answer .meaning { font-size: 1.0625rem; }
+.review .seen-in { margin-top: 0.375rem; text-align: center; }
+.seen-in mark { color: var(--seal); background: none; }
 .review .controls { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 .review button.close { padding: 0.25rem 0.75rem; color: var(--muted); font-size: 0.8125rem; border: 0; }
 .review .done { font-size: 1.125rem; }
