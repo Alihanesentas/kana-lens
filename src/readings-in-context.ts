@@ -104,6 +104,11 @@ export function readingInContext(tokens: Token[], i: number): string | undefined
     case "十分":
       // Ten minutes of walking or driving, and not enough of it.
       return (/^[てで]$/.test(before) && TRAVEL.test(about)) || (/^(約|あと|およそ)$/.test(before) && after !== "な") ? "ジュップン" : undefined;
+    case "表":
+      return after === "に" && /^(出|立)/.test(said(i + 2)) ? "オモテ" : undefined;
+    case "米":
+      // On its own it is rice, and America only in the news.
+      return tokens.length === 1 ? "コメ" : undefined;
     case "人気":
       return after === "の" && said(i + 2) === "ない" && PLACE.test(said(i + 3)) ? "ヒトケ" : undefined;
     case "行き止まり":

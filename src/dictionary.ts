@@ -108,7 +108,7 @@ export function createDictionary(entries: Entry[]): Dictionary {
       found = found.flatMap((e) => (e[role] ? [{ ...e, meanings: meantFirst(e[role], word) }] : []));
     }
     // A word that brings its own meaning is read one way only: 五分 as ごふん is no half, which is ごぶ.
-    if (word.meaning) found = found.filter((e) => e.kana.some((k) => toKatakana(k) === word.reading));
+    if (word.meaning && word.base === word.surface) found = found.filter((e) => e.kana.some((k) => toKatakana(k) === word.reading));
     // Readings arrive in katakana while the dictionary mostly uses hiragana.
     const conjugated = word.base !== word.surface;
     const match = (e: Entry) => {

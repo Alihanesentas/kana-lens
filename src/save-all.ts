@@ -23,7 +23,7 @@ function inDictionaryForm(word: Word, entries: Entry[]): SavedWord | undefined {
   if (readings.length === 0) return undefined;
   if (word.base === word.surface) return { surface: word.surface, reading: word.reading, romaji: word.romaji, meaning: meaningsOf(word, entries)[0]! };
   const best = readings.reduce((a, b) => (shared(b.reading, word.reading) > shared(a.reading, word.reading) ? b : a));
-  return { surface: word.base, reading: best.reading, romaji: toRomaji(best.reading), meaning: best.meaning };
+  return { surface: word.base, reading: best.reading, romaji: toRomaji(best.reading), meaning: word.meaning ?? best.meaning };
 }
 
 // Each with the sentence of the text it stands in, when there is a text.
