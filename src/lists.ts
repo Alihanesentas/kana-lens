@@ -2,7 +2,8 @@
 import { action, element, listenButton, withReadings } from "./dom";
 import type { SaveFile } from "./files";
 import { question, wayPicker, type Way } from "./review-ways";
-import { backup, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
+import { learnedSoFar, takeUp } from "./progress";
+import { backup, learnedIn, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
 import { toHiragana } from "./script";
 import { seenIn } from "./seen-in";
 import type { Speak } from "./speech";
@@ -82,7 +83,7 @@ function toast(text: string, show?: () => void) {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // Saved words, under the text box, each with its reading and meaning.
-export function savedPanel(saved: SavedWords, open: (text: string) => void, saveFile: SaveFile, speak?: Speak) {
+export function savedPanel(saved: SavedWords, open: (text: string) => void, saveFile: SaveFile, speak?: Speak, store?: Store, relearned: () => void = () => {}) {
   const node = document.createElement("details");
   node.className = "saved";
   const summary = element("summary");
@@ -101,11 +102,17 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
     const file = picker.files?.[0];
     picker.value = "";
     if (!file) return;
-    const words = readBackup(await file.text());
+    const text = await file.text();
+    const words = readBackup(text);
     if (!words) return toast("That file is not a Kana Lens backup.");
     const added = saved.restore(words);
-    toast(added > 0 ? `${plural(added, "word")} restored.` : "Every word in the backup is already here.");
+    const learned = store ? takeUp(store, learnedIn(text)) : false;
+    if (learned) relearned();
+    if (added > 0) toast(`${plural(added, "word")} restored${learned ? ", and what you had learned" : ""}.`);
+    else toast(learned ? "What you had learned is restored." : "Every word in the backup is already here.");
   });
+  const backupButton = () =>
+    action("Back up", () => void keep("kana-lens-backup.json", backup(saved.list(), store && learnedSoFar(store)), "application/json"), "toggle");
   const restoreButton = () => action("Restore", () => picker.click(), "toggle");
   // While reviewing: the words still to answer, whether the answer is showing,
   // and whether the review began with no word due.
@@ -131,7 +138,7 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
     buttons.append(
       element("span", due > 0 ? `${due} due` : "None due", "due"),
       action("Export", () => void keep("kana-lens-words.txt", ankiFile(saved.list()), "text/plain"), "toggle"),
-      action("Back up", () => void keep("kana-lens-backup.json", backup(saved.list()), "application/json"), "toggle"),
+      backupButton(),
       restoreButton(),
       action("Review", () => startReview(false), "toggle"),
     );
@@ -141,6 +148,7 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
 
   function emptyView(): HTMLElement[] {
     const buttons = element("div", "", "tools");
+    if (store && learnedSoFar(store)) buttons.append(backupButton());
     buttons.append(restoreButton());
     return [element("p", "Words saved from a card are listed here.", "empty"), buttons];
   }

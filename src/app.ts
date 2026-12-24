@@ -96,8 +96,14 @@ export async function startApp(
   const source = live ?? (readPhoto && webSource(openCamera, readPhoto));
   const scan = source && scanner(source, fill, go);
   const recent = store && recentTexts(store, fill);
+  // The charts read what is known when they are built, so they are built again after a restore.
+  const rebuildCharts = () =>
+    root.querySelectorAll<HTMLDetailsElement>("details.kana, details.kanji-chart").forEach((panel) => {
+      panel.open = false;
+      panel.querySelector(".chart")?.remove();
+    });
   const saved = store && savedWords(store);
-  const savedList = saved && savedPanel(saved, fill, saveFile, speak);
+  const savedList = saved && savedPanel(saved, fill, saveFile, speak, store, rebuildCharts);
   // The chart is built the first time it is opened.
   const chart = document.createElement("details");
   chart.className = "kana";

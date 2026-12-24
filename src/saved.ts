@@ -94,7 +94,8 @@ export function savedWords(store: Store) {
 export type SavedWords = ReturnType<typeof savedWords>;
 
 // The saved words as a file, to keep elsewhere or to take to another device.
-export const backup = (words: SavedWord[]) => JSON.stringify({ kanaLens: 1, saved: words });
+// `learned` is what else was learned, such as the kanji marked as known.
+export const backup = (words: SavedWord[], learned?: object) => JSON.stringify({ kanaLens: 1, saved: words, ...(learned && { learned }) });
 
 // The words of a backup file, or undefined when the file is not one.
 export function readBackup(text: string): unknown[] | undefined {
@@ -106,3 +107,6 @@ export function readBackup(text: string): unknown[] | undefined {
     return undefined;
   }
 }
+
+// What else was learned, as the file has it.
+export const learnedIn = (text: string): unknown => (readBackup(text) ? (JSON.parse(text) as { learned?: unknown }).learned : undefined);
