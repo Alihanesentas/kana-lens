@@ -29,6 +29,8 @@ function makeKnown(store?: Store) {
       }
       listeners.forEach((listener) => listener());
     },
+    // After something else has changed what is stored: a backup or another tab.
+    refresh: () => listeners.forEach((listener) => listener()),
     onChange: (listener: () => void) => void listeners.push(listener),
   };
 }
@@ -62,6 +64,7 @@ export function onlyNewToggle(root: HTMLElement, known: KnownKanji, store?: Stor
   };
   known.onChange(() => {
     markReadings(root, known);
+    root.querySelectorAll<HTMLElement>("[data-known]").forEach((button) => showKnown(button, known));
     buttons().forEach(show);
   });
   return () => {
@@ -81,15 +84,17 @@ export function onlyNewToggle(root: HTMLElement, known: KnownKanji, store?: Stor
   };
 }
 
+const showKnown = (button: HTMLElement, known: KnownKanji) => button.setAttribute("aria-pressed", String(known.has(button.dataset.known!)));
+
 export function knownButton(char: string, known: KnownKanji): HTMLButtonElement {
   const button = action("Known", (event) => {
     // The card around it closes when it is clicked.
     event.stopPropagation();
     known.toggle(char);
-    show();
+    showKnown(button, known);
   }, "toggle known-toggle");
-  const show = () => button.setAttribute("aria-pressed", String(known.has(char)));
   button.setAttribute("aria-label", `I know ${char}`);
-  show();
+  button.dataset.known = char;
+  showKnown(button, known);
   return button;
 }

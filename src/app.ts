@@ -18,11 +18,11 @@ import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import { TranslationError } from "./google";
-import { saveAllButton } from "./save-all";
+import { saveAllButton, showSaved } from "./save-all";
 import { wordClasses } from "./word-class";
 import { spelling, type Entry } from "./dictionary";
 import type { Word } from "./words";
-import { savedFrom } from "./seen-in";
+import { savedFrom, type SavedHere } from "./seen-in";
 
 export type { Engine } from "./cards";
 export type { Store } from "./saved";
@@ -105,8 +105,18 @@ export async function startApp(
       panel.open = false;
       panel.querySelector(".chart")?.remove();
     });
+  const known = knownKanji(store);
   const saved = store && savedWords(store);
-  const savedList = saved && savedPanel(saved, fill, saveFile, speak, store, rebuildCharts);
+  const savedList = saved && savedPanel(saved, fill, saveFile, speak, store, () => {
+    rebuildCharts();
+    known.refresh();
+  });
+  // A word can be saved on its card, among the expressions, all at once, and taken off the list.
+  saved?.onChange(() => results.querySelectorAll<HTMLElement>("[data-save]").forEach((button) => showSaved(button, saved)));
+  window.addEventListener("storage", ({ key }) => {
+    if (key === "saved") saved?.reload();
+    if (key === "known-kanji") known.refresh();
+  });
   // The chart is built the first time it is opened.
   const chart = document.createElement("details");
   chart.className = "kana";
@@ -135,7 +145,6 @@ export async function startApp(
     chart.after(panel);
     input.addEventListener("input", () => (panel.hidden = input.value.trim() !== ""));
   }
-  const known = knownKanji(store);
   engine.known = known;
   const onlyNew = onlyNewToggle(root, known, store);
   // Readings come with every sentence, card and list, some of them later.
@@ -170,9 +179,10 @@ export async function startApp(
       node.setAttribute("aria-label", `Text ${i + 1}`);
     }
     const translation = translate && (translations[i] ??= translator(translate))(text);
+    const savedHere = saved && savedFrom(saved, text);
     const whole = sentence(text, words, { translation, speak, furiganaToggle });
     const tell = () => {
-      const together = expressionList(words, meansTogether, { speak, saved });
+      const together = expressionList(words, meansTogether, { speak, saved: savedHere });
       whole.querySelector(".expressions")?.remove();
       if (together) whole.querySelector(".phrases")!.after(together);
     };
@@ -181,24 +191,32 @@ export async function startApp(
     void engine.compounds?.load(words).then((more) => more && tell());
     whole.querySelector(".line .tools")!.append(onlyNew());
     const kinds = wordClasses(words);
-    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved && savedFrom(saved, text)), w, engine, speak));
+    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, savedHere), w, engine, speak));
     const row = element("div", "", "cards");
     row.append(...cards);
     node.append(whole, row);
-    const saveAll = saved && saveAllButton(words, engine.lookup, saved, () =>
-      cards.forEach((node, j) => node.querySelector("button.save")?.setAttribute("aria-pressed", String(saved.has(words[j]!.surface)))),
-    );
-    if (saveAll) row.before(saveAll);
+    // Again when more words have a meaning to be saved with.
+    const offerAll = () => {
+      const button = saved && saveAllButton(text, words, engine.lookup, saved);
+      if (!button) return;
+      node.querySelector(".save-all")?.remove();
+      row.before(button);
+    };
+    offerAll();
     link(whole, cards);
-    void engine.rest?.(words).then((more) => more && fillIn(cards, words, kinds));
+    void engine.rest?.(words).then((more) => {
+      if (!more) return;
+      fillIn(cards, words, kinds, savedHere);
+      offerAll();
+    });
     return node;
   }
 
   // Gives the cards that had no meaning theirs, in place, as one may have been opened already.
-  function fillIn(cards: HTMLElement[], words: Word[], kinds: string[]) {
+  function fillIn(cards: HTMLElement[], words: Word[], kinds: string[], savedHere?: SavedHere) {
     cards.forEach((old, i) => {
       if (!old.querySelector(".body .empty")) return;
-      const fresh = card(words[i]!, engine.lookup(words[i]!), kinds[i]!, speak, saved);
+      const fresh = card(words[i]!, engine.lookup(words[i]!), kinds[i]!, speak, savedHere);
       for (const part of [".head", ".body"]) old.querySelector(part)!.replaceWith(fresh.querySelector(part)!);
     });
   }

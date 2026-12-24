@@ -1,6 +1,6 @@
 // The sentence a saved word was met in, kept with the word: it is easier to remember in its place.
 import { element } from "./dom";
-import type { SavedWords } from "./saved";
+import type { SavedWord, SavedWords } from "./saved";
 
 // Longer than this it is a text and no example.
 const LONGEST = 120;
@@ -15,11 +15,14 @@ export function sentenceAround(text: string, surface: string): string | undefine
 }
 
 // The saved words as the cards of one text see them: what is saved there takes its sentence along.
-export function savedFrom(saved: SavedWords, text: string): SavedWords {
+// `written` is how the word stands in the text, where that is not how it is saved.
+export type SavedHere = Omit<SavedWords, "toggle"> & { toggle: (word: SavedWord, written?: string) => void };
+
+export function savedFrom(saved: SavedWords, text: string): SavedHere {
   return {
     ...saved,
-    toggle(word) {
-      const sentence = sentenceAround(text, word.surface);
+    toggle(word, written = word.surface) {
+      const sentence = sentenceAround(text, written);
       saved.toggle(sentence ? { ...word, sentence } : word);
     },
   };

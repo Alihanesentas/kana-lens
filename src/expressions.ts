@@ -1,8 +1,10 @@
 // Words that mean something of their own together: 営業時間 is opening hours, 気をつける to be careful.
 import type { Entry } from "./dictionary";
 import { action, element, listenButton, withReadings } from "./dom";
+import { showSaved } from "./save-all";
 import { toRomaji } from "./romaji";
-import type { SavedWords } from "./saved";
+import type { SavedWord } from "./saved";
+import type { SavedHere } from "./seen-in";
 import { toKatakana } from "./script";
 import type { Speak } from "./speech";
 import type { Word } from "./words";
@@ -60,14 +62,14 @@ function longestFrom(words: Word[], from: number, lookup: (word: Word) => Entry[
   return undefined;
 }
 
-type Tools = { speak?: Speak; saved?: SavedWords };
+type Tools = { speak?: Speak; saved?: SavedHere };
 
 export function expressionList(words: Word[], lookup: (word: Word) => Entry[], { speak, saved }: Tools = {}): HTMLElement | undefined {
   const found = expressionsIn(words, lookup);
   if (found.length === 0) return undefined;
   const list = element("ul", "", "expressions");
   list.setAttribute("aria-label", "Words that belong together");
-  for (const { written, entry } of found) {
+  for (const { text, written, entry } of found) {
     const kana = entry.kana[0] ?? written;
     const meaning = entry.meanings[0] ?? "";
     const row = element("li");
@@ -76,7 +78,7 @@ export function expressionList(words: Word[], lookup: (word: Word) => Entry[], {
     name.append(...withReadings(written, toKatakana(kana)));
     row.append(name, element("span", meaning, "meaning"));
     const tools = element("div", "", "tools");
-    if (saved) tools.append(saveButton(saved, { surface: written, reading: toKatakana(kana), romaji: toRomaji(kana), meaning }));
+    if (saved) tools.append(saveButton(saved, { surface: written, reading: toKatakana(kana), romaji: toRomaji(kana), meaning }, text));
     if (speak) tools.append(listenButton(speak, kana, `Listen to ${written}`));
     if (tools.childElementCount > 0) row.append(tools);
     list.append(row);
@@ -84,13 +86,13 @@ export function expressionList(words: Word[], lookup: (word: Word) => Entry[], {
   return list;
 }
 
-function saveButton(saved: SavedWords, word: Parameters<SavedWords["toggle"]>[0]): HTMLButtonElement {
+function saveButton(saved: SavedHere, word: SavedWord, text: string): HTMLButtonElement {
   const button = action("Save", () => {
-    saved.toggle(word);
-    show();
+    saved.toggle(word, text);
+    showSaved(button, saved);
   }, "toggle");
-  const show = () => button.setAttribute("aria-pressed", String(saved.has(word.surface)));
   button.setAttribute("aria-label", `Save ${word.surface}`);
-  show();
+  button.dataset.save = word.surface;
+  showSaved(button, saved);
   return button;
 }

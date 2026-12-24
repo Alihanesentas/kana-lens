@@ -4,7 +4,7 @@ import { action, element, listenButton, withReadings } from "./dom";
 import type { SaveFile } from "./files";
 import { question, wayPicker, type Way } from "./review-ways";
 import { learnedSoFar, takeUp } from "./progress";
-import { backup, learnedIn, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
+import { backup, learnedIn, readBackup, type Removed, type SavedWord, type SavedWords, type Store } from "./saved";
 import { toHiragana } from "./script";
 import { seenIn } from "./seen-in";
 import type { Speak } from "./speech";
@@ -65,15 +65,15 @@ function ankiFile(words: SavedWord[]): string {
 
 // A short message at the bottom of the screen for a few seconds, such as where a saved word went.
 let toastShown: HTMLElement | undefined;
-function toast(text: string, show?: () => void) {
+function toast(text: string, press?: () => void, label = "Show") {
   toastShown?.remove();
   const node = element("div", "", "toast");
   node.setAttribute("role", "status");
   node.append(element("p", text));
-  if (show) {
-    node.append(action("Show", () => {
+  if (press) {
+    node.append(action(label, () => {
       node.remove();
-      show();
+      press();
     }, "toggle"));
   }
   document.body.append(node);
@@ -122,6 +122,11 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
   // The word last played on its own, so drawing the panel again does not repeat it.
   let played: SavedWord | undefined;
 
+  // The × is small, and a slip would cost what was learned of the word.
+  const offerBack = (removed?: Removed) => {
+    if (removed && saved.kept()) toast(`${removed.word.surface} removed`, () => saved.putBack(removed), "Undo");
+  };
+
   let query = "";
 
   function listView(words: SavedWord[]): HTMLElement[] {
@@ -131,7 +136,7 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
       const name = action("", () => open(word.surface), "word");
       name.lang = "ja";
       name.append(...withReadings(word.surface, word.reading));
-      const remove = action("×", () => saved.remove(word.surface), "remove");
+      const remove = action("×", () => offerBack(saved.remove(word.surface)), "remove");
       remove.setAttribute("aria-label", `Remove ${word.surface}`);
       row.append(name, element("span", word.romaji, "romaji"), element("span", word.meaning, "meaning"), remove);
       list.append(row);
@@ -246,8 +251,11 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
     } else node.append(...(words.length > 0 ? listView(words) : emptyView()));
   }
 
-  saved.onChange((added) => {
-    if (added) {
+  saved.onChange((added, removed) => {
+    if (!saved.kept()) toast("This device does not store the saved words: they last until the page closes.");
+    // A press on the bookmark of a card is taken back with another, but for what was learned.
+    else if (removed?.word.box !== undefined) offerBack(removed);
+    else if (added) {
       toast(`${added.surface} saved to Saved words`, () => {
         node.open = true;
         node.scrollIntoView?.({ behavior: "smooth", block: "start" });
