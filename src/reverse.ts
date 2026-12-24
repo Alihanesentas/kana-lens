@@ -1,5 +1,5 @@
 // English to Japanese through the English meanings of the dictionary, forgiving small typing mistakes.
-import type { Entry } from "./dictionary";
+import { spelling, type Entry } from "./dictionary";
 
 // "To eat" and "cat (esp. the domestic cat)" are looked for as "eat" and "cat".
 function clean(text: string): string {
@@ -40,7 +40,7 @@ type Options = { limit?: number; frequency?: (char: string) => number | undefine
 // How common a word looks: its rarest kanji's rank in newspapers. Loanwords in katakana come after
 // native words, as a learner more often wants the native one.
 function commonness(entry: Entry, frequency?: (char: string) => number | undefined): number {
-  const written = entry.kanji[0] ?? entry.kana[0] ?? "";
+  const written = spelling(entry);
   const kanji = [...written].filter((c) => /\p{Script=Han}/u.test(c));
   if (kanji.length > 0) return Math.max(...kanji.map((c) => frequency?.(c) ?? 3000));
   return /\p{Script=Katakana}/u.test(written) ? 2600 : 800;

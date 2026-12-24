@@ -1334,11 +1334,11 @@ describe("translating into Japanese", () => {
     tr = en,
     readPhoto?: ReadPhoto,
     store?: Store,
-    { find, toEnglish }: { find?: Engine["find"]; toEnglish?: (text: string) => Promise<string> } = {},
+    { find, lookup = engine.lookup, toEnglish }: { find?: Engine["find"]; lookup?: Engine["lookup"]; toEnglish?: (text: string) => Promise<string> } = {},
   ) {
     const root = document.createElement("div");
     const camera: OpenCamera = async () => ({ shoot: async () => new Blob(), stop: () => {} });
-    await startApp(root, async () => ({ ...engine, find }), { toJapanese: { en, tr }, toEnglish, readPhoto, openCamera: camera, store });
+    await startApp(root, async () => ({ ...engine, find, lookup }), { toJapanese: { en, tr }, toEnglish, readPhoto, openCamera: camera, store });
     const type = (text: string) => {
       const input = root.querySelector("textarea")!;
       input.value = text;
@@ -1413,6 +1413,30 @@ describe("translating into Japanese", () => {
   const cat = { kanji: ["猫"], kana: ["ねこ"], meanings: ["cat (esp. the domestic cat)", "shamisen"] };
   const find = (english: string) => (english.trim() === "cat" ? [cat] : []);
   const found = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".found button")];
+
+  test("lists a word as it is mostly written, in kana when its kanji are hardly used", async () => {
+    const where = { kanji: ["何処"], kana: ["どこ"], meanings: ["where"], inKana: "always" as const };
+    const app = await withTranslators(async () => "どこ", undefined, undefined, undefined, { find: () => [where] });
+    choose(app.root, "English");
+    app.type("where");
+    await pause();
+    const [button] = found(app.root);
+    expect(button!.querySelector(".word")!.textContent).toBe("どこ");
+    expect(button!.querySelector(".kana")!.textContent).toBe("");
+  });
+
+  test("lists a word with its kanji when its kana would open another word", async () => {
+    const spider = { kanji: ["蜘蛛"], kana: ["くも"], meanings: ["spider"], inKana: "mostly" as const };
+    const cloud = { kanji: ["雲"], kana: ["くも"], meanings: ["cloud"] };
+    const lookup = () => [cloud, spider];
+    const app = await withTranslators(async () => "蜘蛛", undefined, undefined, undefined, { find: () => [spider], lookup });
+    choose(app.root, "English");
+    app.type("spider");
+    await pause();
+    const [button] = found(app.root);
+    expect(button!.querySelector(".word")!.textContent).toBe("蜘蛛");
+    expect(button!.querySelector(".kana")!.textContent).toBe("くも");
+  });
 
   test("lists Japanese words for an English word", async () => {
     const app = await withTranslators(async () => "猫", undefined, undefined, undefined, { find });

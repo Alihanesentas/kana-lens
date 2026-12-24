@@ -61,8 +61,8 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
 
   const notes = word.notes ?? [];
   if (notes.length > 0) body.append(element("p", notes.join(" · "), "grammar"));
-  // An explained ending needs no dictionary lines.
-  if (word.pos === "助動詞" && notes.length > 0) {
+  // An explained ending needs no dictionary lines, nor does て, which is not the って of "you said".
+  if (notes.length > 0 && (word.pos === "助動詞" || word.detail === "接続助詞")) {
     body.append(scripts);
     return node;
   }

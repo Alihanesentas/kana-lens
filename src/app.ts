@@ -17,7 +17,7 @@ import type { Translate } from "./translator";
 import { TranslationError } from "./google";
 import { saveAllButton } from "./save-all";
 import { wordClasses } from "./word-class";
-import type { Entry } from "./dictionary";
+import { spelling, type Entry } from "./dictionary";
 import type { Word } from "./words";
 
 export type { Engine } from "./cards";
@@ -193,17 +193,25 @@ export async function startApp(
   // English or Turkish is turned into Japanese once typing pauses; an answer for older text is dropped.
   let asked = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  // The word as it is mostly written, unless that would open another one: くも is a cloud before a spider.
+  function toOpen(entry: Entry): string {
+    const written = spelling(entry);
+    const [word, ...others] = engine.split(written);
+    const opens = word && others.length === 0 ? engine.lookup(word)[0] : undefined;
+    return opens && opens !== entry ? (entry.kanji[0] ?? written) : written;
+  }
+
   // Dictionary words for what was typed, each opening as Japanese when chosen.
   function showFound(typed: string, entries: Entry[]) {
     found.replaceChildren();
     if (entries.length === 0) return;
     const list = element("div", "", "list");
     for (const entry of entries) {
-      const written = entry.kanji[0] ?? entry.kana[0]!;
+      const written = toOpen(entry);
       const button = action("", () => fill(written));
       const word = element("span", written, "word");
       word.lang = "ja";
-      const kana = element("span", entry.kanji[0] ? entry.kana[0]! : "", "kana");
+      const kana = element("span", written === entry.kana[0] ? "" : entry.kana[0]!, "kana");
       kana.lang = "ja";
       button.append(word, kana, element("span", entry.meanings[0]!, "meaning"));
       list.append(button);
