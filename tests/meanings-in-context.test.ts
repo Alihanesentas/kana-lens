@@ -27,6 +27,12 @@ const lookup = createDictionary([
   entry(["紙"], "かみ", "paper"),
   entry(["噛む"], "かむ", "to bite"),
   entry(["繰る"], "くる", "to reel"),
+  entry(["振る"], "ふる", "to wave (something)"),
+  entry(["降る"], "ふる", "to fall (of rain)"),
+  entry(["合う"], "あう", "to come together"),
+  entry(["会う"], "あう", "to meet"),
+  entry(["仕舞う"], "しまう", "to finish"),
+  entry(["閉まる"], "しまる", "to be shut"),
   entry(["来る"], "くる", "to come"),
 ]);
 const of = (text: string, surface: string) => {
@@ -46,6 +52,12 @@ describe("a verb means", () => {
     ["眼鏡をかけた人", "かけ", "to put on, to wear (glasses)"],
     ["お風呂に入る", "入る", "to take (a bath)"],
     ["電気をつける", "つける", "to turn on"],
+    ["くすりをのむ", "のむ", "to take (medicine)"],
+    ["てをふった", "ふった", "to wave; to shake"],
+    ["あめがふる", "ふる", "to fall (of rain)"],
+    ["だれかにあう", "あう", "to meet"],
+    ["みせがしまっている", "しまって", "to be shut"],
+    ["かみをきる", "かみ", "hair (on the head)"],
   ])("%s: %s, %s", (text, surface, meaning) => expect(of(text, surface)).toBe(meaning));
 
   test("what the dictionary says otherwise", () => {
@@ -67,7 +79,6 @@ test.each([
   ["急行に乗る", "急行", "express (train)"],
   ["返品不可", "不可", "not allowed; not possible"],
   ["段差に注意", "段差", "difference in level"],
-  ["だれですか", "だれ", "who"],
   ["いえに帰る", "いえ", "house; home"],
   ["かみに書く", "かみ", "paper"],
   ["くる", "くる", "to come"],
@@ -83,3 +94,8 @@ test.each([
   ["お米を買う", "おこめをかう"],
   ["米大統領が来日した", "べいだいとうりょうがらいにちした"],
 ])("%s is read %s", (text, kana) => expect(toHiragana(split(text).map((w) => w.reading).join(""))).toBe(kana));
+
+test("だれ asks who, and is no sauce", () => {
+  const word: Word = { surface: "だれ", base: "だれ", reading: "ダレ", romaji: "dare", pos: "名詞", detail: "代名詞" };
+  expect(meaningsOf(word, lookup(word))[0]).toBe("who");
+});

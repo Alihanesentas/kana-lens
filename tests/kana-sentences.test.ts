@@ -76,3 +76,32 @@ test("the dictionary is gone through while nothing else happens, and not in one 
   }
 });
 
+
+describe("nouns of one sound", () => {
+  let all: Splitter;
+  beforeAll(async () => {
+    all = await loadWordSplitter("node_modules/kuromoji/dict");
+    all.learn([entry("友達", "ともだち"), entry("痛い", "いたい"), entry("飢餓", "きが"), entry("回避", "かいひ"), entry("掃除", "そうじ"), entry("肉", "にく"), entry("似合う", "にあう")]);
+  }, 30_000);
+  const cut = (text: string) => all(text).map((w) => `${w.surface}/${w.pos}`);
+
+  test.each([
+    ["めがいたい", ["め/名詞", "が/助詞", "いたい/形容詞"]],
+    ["てをあらう", ["て/名詞", "を/助詞", "あらう/動詞"]],
+    ["きがたかい", ["き/名詞", "が/助詞", "たかい/形容詞"]],
+    ["あかいひ", ["あかい/形容詞", "ひ/名詞"]],
+    ["えをかく", ["え/名詞", "を/助詞", "かく/動詞"]],
+    ["はやくねる", ["はやく/形容詞", "ねる/動詞"]],
+    ["へやをそうじする", ["へや/名詞", "を/助詞", "そうじ/名詞", "する/動詞"]],
+    ["にくをたべる", ["にく/名詞", "を/助詞", "たべる/動詞"]],
+    ["とりにくをかう", ["とりにく/名詞", "を/助詞", "かう/動詞"]],
+    ["ともだちにあう", ["ともだち/名詞", "に/助詞", "あう/動詞"]],
+    ["こどもがなく", ["こども/名詞", "が/助詞", "なく/動詞"]],
+    ["むいかとようか", ["むいか/名詞", "と/助詞", "ようか/名詞"]],
+  ])("are found in %s", (text, expected) => expect(cut(text)).toEqual(expected));
+
+  test("leave particles and endings as they are", () => {
+    expect(cut("わたしはみて、きました")).toEqual(["わたし/名詞", "は/助詞", "み/動詞", "て/助詞", "、/記号", "き/動詞", "まし/助動詞", "た/助動詞"]);
+    expect(cut("よくにあう")).toContain("にあう/動詞");
+  });
+});

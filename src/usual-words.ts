@@ -20,6 +20,9 @@ const AFTER_STEM = new Set(["ます", "たい", "ながら", "なさる", "そ�
 // What one needs (お金がいる) rather than who is there (子供がいる).
 const NEEDED = /^(お?金|おかね|時間|じかん|ビザ|パスポート|許可|予約|勇気|助け|切符|鍵|傘|手間|説明|必要)$/;
 
+const SHUTS = /^(みせ|おみせ|店|お店|ドア|まど|窓|もん|門|とびら|ゆうびんきょく|郵便局|ぎんこう|銀行)$/;
+const CRIES = /^(こども|子ども|あかちゃん|赤ちゃん|ねこ|いぬ|とり|ことり|むし|おとうと|いもうと|ひと)$/;
+
 const one = <T extends Token>(token: T, over: Partial<Token>): T => ({ ...token, ...over });
 
 function joined<T extends Token>(a: T, b: T, over: Partial<Token>): T {
@@ -66,6 +69,25 @@ export function asUsual<T extends Token>(tokens: T[]): T[] {
     } else if (/^(いえ|かみ)$/.test(text) && pos !== "名詞" && next?.pos === "助詞" && /^[にへでがをのはも]$|^から$|^まで$/.test(next.surface_form)) {
       // いえに帰る is home and no "no", かみに書く on paper and no biting.
       out.push(one(token, { basic_form: text, pos: "名詞", pos_detail_1: "一般", conjugated_type: "*", conjugated_form: "*" }));
+    } else if (text === "にく" && pos === "形容詞" && (!next || next.pos === "助詞" || next.basic_form === "です")) {
+      // The end of 〜にくい takes no particle.
+      const meat = one(token, { basic_form: "にく", pos: "名詞", pos_detail_1: "一般", conjugated_type: "*", conjugated_form: "*" });
+      const from = before && /^(とり|ぶた|ぎゅう)$/.test(before.surface_form) ? out.pop() : undefined;
+      out.push(from ? joined(from, meat, { pos: "名詞", pos_detail_1: "一般" }) : meat);
+    } else if ((text === "え" && pos === "フィラー" && next?.pos === "助詞") || (text === "き" && pos === "助動詞" && before?.pos === "形容詞")) {
+      out.push(one(token, { basic_form: text, pos: "名詞", pos_detail_1: "一般", conjugated_type: "*", conjugated_form: "*" }));
+    } else if (text === "まつ" && pos === "名詞" && /^[でをに]$/.test(before?.surface_form ?? "") && next?.pos !== "助詞") {
+      out.push(one(token, { pos: "動詞", pos_detail_1: "自立", conjugated_type: "五段・タ行", conjugated_form: "基本形" }));
+    } else if (text === "しまっ" && base === "しまう" && /^[がはも]$/.test(before?.surface_form ?? "") && SHUTS.test(out.at(-2)?.surface_form ?? "")) {
+      out.push(one(token, { basic_form: "しまる", conjugated_type: "五段・ラ行" }));
+    } else if (text === "かく" && pos === "副詞" && before?.pos === "助詞" && next?.pos !== "名詞") {
+      out.push(one(token, { pos: "動詞", pos_detail_1: "自立", conjugated_type: "五段・カ行イ音便", conjugated_form: "基本形" }));
+    } else if (text === "なく" && pos === "形容詞" && before?.surface_form === "が" && CRIES.test(out.at(-2)?.surface_form ?? "") && next?.surface_form !== "て" && !next?.surface_form.startsWith("な")) {
+      out.push(one(token, { basic_form: "なく", pos: "動詞", conjugated_type: "五段・カ行イ音便", conjugated_form: "基本形" }));
+    } else if (text === "し" && base === "する" && next?.surface_form === "ぬ") {
+      // With する it would be せぬ.
+      out.push(joined(token, next, { pos: "動詞", pos_detail_1: "自立", conjugated_type: "五段・ナ行", conjugated_form: "基本形" }));
+      i++;
     } else if (text === "なん" && next?.surface_form === "でも") {
       out.push(joined(token, next, { pos_detail_1: "一般" }));
       i++;
@@ -141,6 +163,18 @@ const MEANT: Record<string, [when: RegExp, meaning: RegExp, own?: string][]> = {
   さげる: [[/^動詞/, /^to lower/]],
   き: [[/^名詞/, /^tree/]],
   ひ: [[/^名詞/, /^day/]],
+  め: [[/^名詞(?!,接尾)/, /^eye/]],
+  て: [[/^名詞/, /^hand/]],
+  は: [[/^名詞/, /^tooth/]],
+  せ: [[/^名詞/, /^height|^back/, "back; height"]],
+  え: [[/^名詞/, /^picture/]],
+  じ: [[/^名詞/, /^character|^letter/]],
+  さけ: [[/^名詞/, /^alcohol/]],
+  あう: [[/^動詞/, /^to meet/]],
+  はいしゃ: [[/^名詞/, /^dentist/]],
+  よくなる: [[/^動詞/, /^to (get|become) better/, "to get better; to improve"]],
+  しぬ: [[/^動詞/, /^to die/]],
+  なく: [[/^動詞/, /^to cry/]],
   アイス: [[/^名詞/, /^ice cream/]],
   携帯: [[/^名詞/, /^mobile phone/]],
   下げる: [[/^動詞/, /^to lower/]],
