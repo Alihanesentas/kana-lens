@@ -25,6 +25,9 @@ const teOf = (past: string) => past.slice(0, -1) + (past.endsWith("だ") ? "で"
 // Alone, without a sentence around them, the tokenizer takes these for godan verbs (すります for する).
 const ALONE: Record<string, string> = { する: "サ変・スル", くる: "カ変・クル", いる: "一段" };
 
+// With one kanji before it, する takes さ before ない unless the kanji's sound ends in つ or ん: 愛さない, 達しない.
+const SA = /^(愛|あい|属|適|課|科|訳|略|託|解|有|擁|辞|服|称)する$/;
+
 function verb(base: string, given: string): string[] | undefined {
   const type = ALONE[base] ?? given;
   // くれる has a type of its own, 一段・クレル, for its command form only.
@@ -33,14 +36,24 @@ function verb(base: string, given: string): string[] | undefined {
     return [base, stem + "ます", stem + "ない", stem + "た", stem + "て"];
   }
   if (type.startsWith("サ変")) {
-    const stem = base.slice(0, -2);
-    return [base, stem + "します", stem + "しない", stem + "した", stem + "して"];
+    const noun = base.slice(0, -2);
+    // 演ずる borrows its other forms from 演じる.
+    const stem = noun + (type.endsWith("ズル") ? "じ" : "し");
+    return [base, stem + "ます", (SA.test(base) ? noun + "さ" : stem) + "ない", stem + "た", stem + "て"];
   }
-  if (type === "カ変・来ル") return [base, "来ます", "来ない", "来た", "来て"];
-  if (type === "カ変・クル") return [base, "きます", "こない", "きた", "きて"];
+  if (type.startsWith("カ変")) {
+    // What comes before stays: やってくる.
+    const [before, ki, ko] = type === "カ変・来ル" ? [base.slice(0, -1), "", ""] : [base.slice(0, -2), "き", "こ"];
+    return [base, before + ki + "ます", before + ko + "ない", before + ki + "た", before + ki + "て"];
+  }
   if (!type.startsWith("五段")) return undefined;
 
   const stem = base.slice(0, -1);
+  // ゆく has no past of its own and is いった as well.
+  if (type === "五段・カ行促音便ユク") {
+    const past = stem.replace(/ゆ$/, "い") + "った";
+    return [base, stem + "きます", stem + "かない", past, teOf(past)];
+  }
   const row = GODAN[base.slice(-1)];
   if (!row) return undefined;
   let [i, a, past] = row;
@@ -54,14 +67,20 @@ function verb(base: string, given: string): string[] | undefined {
   return [base, stem + i + "ます", negative, pastForm, teOf(pastForm)];
 }
 
-function adjective(base: string): string[] | undefined {
+// What the endings of an i-adjective are added to. いい borrows it from よい, also at the end of
+// 気持ちいい, which IPADIC says does not change; かわいい is a word of another kind.
+function adjectiveStem(base: string, type: string): string {
+  const fromYoi = base === "いい" || (base.endsWith("いい") && /イイ$|^不変化型$/.test(type));
+  return fromYoi ? base.slice(0, -2) + "よ" : base.slice(0, -1);
+}
+
+function adjective(base: string, type: string): string[] | undefined {
   if (!base.endsWith("い")) return undefined;
-  // いい borrows its other forms from よい.
-  const stem = base === "いい" ? "よ" : base.slice(0, -1);
+  const stem = adjectiveStem(base, type);
   return [base, base + "です", stem + "くない", stem + "かった", stem + "くて"];
 }
 
 export function conjugate(base: string, type: string, pos: string): Form[] | undefined {
-  const forms = pos === "動詞" ? verb(base, type) : pos === "形容詞" ? adjective(base) : undefined;
+  const forms = pos === "動詞" ? verb(base, type) : pos === "形容詞" ? adjective(base, type) : undefined;
   return forms && named(forms);
 }
