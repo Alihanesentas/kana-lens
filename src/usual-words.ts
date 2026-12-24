@@ -60,6 +60,9 @@ export function asUsual<T extends Token>(tokens: T[]): T[] {
     } else if (verb && text === "あさっ" && next?.surface_form === "て" && before?.surface_form !== "を") {
       out.push(joined(token, next, { pos: "名詞", pos_detail_1: "副詞可能" }));
       i++;
+    } else if (verb && text === "おき" && base === "おく" && before?.surface_form === "に" && /(時|半|じ|はん|分|ふん|ぷん)$/.test(out.at(-2)?.surface_form ?? "")) {
+      // At a time one gets up, しちじに起きる, and puts nothing.
+      out.push(one(token, { basic_form: "おきる", conjugated_type: "一段" }));
     } else if (text === "なん" && next?.surface_form === "でも") {
       out.push(joined(token, next, { pos_detail_1: "一般" }));
       i++;
@@ -73,7 +76,7 @@ export function asUsual<T extends Token>(tokens: T[]): T[] {
   return out;
 }
 
-type Asked = { surface: string; base: string; pos: string; detail?: string; conjugation?: string };
+type Asked = { surface: string; base: string; pos: string; detail?: string; conjugation?: string; meaning?: string };
 
 // For a word and what the splitter says of it: the meaning that is mostly meant, by how the dictionary
 // puts it, and our own words where the dictionary does not have it.
@@ -98,6 +101,7 @@ const MEANT: Record<string, [when: RegExp, meaning: RegExp, own?: string][]> = {
   あげる: [[/^動詞/, /^to give$/]],
   いける: [[/^動詞/, /^to be able to go/, "to be able to go; to be good enough (いけない: must not, bad)"]],
   いる: [[/^動詞.*五段/, /^to be needed/]],
+  すむ: [[/^動詞/, /^to live/]],
   もうすぐ: [[/./, /^soon/, "soon; before long; nearly"]],
   ごめんなさい: [[/./, /^I'm sorry/, "I'm sorry; excuse me"]],
   ござる: [[/./, /^to be/, "to be; to have (very polite, as in ございます)"]],
@@ -115,6 +119,8 @@ function ableTo(base: string): string | undefined {
 // lists only in another form: お寺 as 寺, 眠れる as 眠る.
 export function usualFirst(found: Entry[], word: Asked, find: (written: string) => Entry[]): Entry[] {
   const kind = [word.pos, word.detail, word.conjugation].join();
+  // にじ that is a time is no rainbow, though the dictionary has only that.
+  if (word.meaning && /^\p{Script=Hiragana}+$/u.test(word.base)) return [{ kanji: [], kana: [word.base], meanings: [word.meaning] }, ...found];
   const usual = MEANT[word.base]?.find(([when]) => when.test(kind));
   if (usual) {
     const [, meaning, own] = usual;

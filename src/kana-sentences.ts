@@ -1,6 +1,7 @@
 // Sentences written in kana alone, as in a beginner's book or typed as romaji. The word splitter's
 // dictionary knows most nouns only by their kanji, so it cuts みず (水) into み and ず. Here such nouns
 // are offered to it by their sound as well.
+import { countedInKana } from "./how-many";
 import ViterbiNode from "kuromoji/src/viterbi/ViterbiNode";
 import type { Entry } from "./dictionary";
 import type { Lattice, SplitterParts } from "kuromoji/src/Tokenizer";
@@ -28,6 +29,8 @@ const GROWTH = 1500;
 const UNKNOWN_NOUN = "HIRAGANA,名詞,一般";
 const HIRAGANA_KIND = 6;
 const OWN_COST = 5500;
+// さんぼん and なんにん are said more often than most words.
+const COUNTED_COST = 3500;
 // The splitter would sooner cut は and いって than read はいって (入って).
 const VERB_BONUS = 2500;
 
@@ -35,6 +38,11 @@ const VERB_BONUS = 2500;
 const READ_AS: Record<string, string> = { 日本: "ニホン" };
 
 type Offered = { id: number; left: number; right: number; cost: number; type: "KNOWN" | "UNKNOWN" };
+
+function ownNoun(unknown: SplitterParts["unknown_dictionary"], cost: number): Offered {
+  const id = unknown.target_map[HIRAGANA_KIND]!.map(Number).find((i) => unknown.getFeatures(String(i)).startsWith(UNKNOWN_NOUN))!;
+  return { id, left: unknown.dictionary.getShort(id), right: unknown.dictionary.getShort(id + 2), cost, type: "UNKNOWN" };
+}
 
 // The splitter's own entries for a word of the dictionary, added by their sound in hiragana.
 function offer(sounds: Map<string, Offered[]>, { viterbi_builder: { trie }, token_info_dictionary: info, unknown_dictionary: unknown }: SplitterParts, { kanji, kana, pos: kinds, common }: Entry) {
@@ -55,9 +63,7 @@ function offer(sounds: Map<string, Offered[]>, { viterbi_builder: { trie }, toke
   if (said.length === 0) return;
   const [sound] = said;
   if (loans.length === 0 && common && kinds?.includes("n") && sound!.length > 3 && ![...kanji, ...kana].some((k) => entriesOf(k).length > 0)) {
-    const id = unknown.target_map[HIRAGANA_KIND]!.map(Number).find((i) => unknown.getFeatures(String(i)).startsWith(UNKNOWN_NOUN))!;
-    const own: Offered = { id, left: unknown.dictionary.getShort(id), right: unknown.dictionary.getShort(id + 2), cost: OWN_COST, type: "UNKNOWN" };
-    sounds.set(sound!, [...(sounds.get(sound!) ?? []), own]);
+    sounds.set(sound!, [...(sounds.get(sound!) ?? []), ownNoun(unknown, OWN_COST)]);
     return;
   }
   for (const spelling of written) {
@@ -79,6 +85,7 @@ function offer(sounds: Map<string, Offered[]>, { viterbi_builder: { trie }, toke
 // time while nothing else happens, and what is left of it when a sentence needs it.
 export function offerKana(parts: SplitterParts, entries: Entry[]) {
   const sounds = new Map<string, Offered[]>();
+  for (const sound of countedInKana().keys()) sounds.set(sound, [ownNoun(parts.unknown_dictionary, COUNTED_COST)]);
   let next = 0;
   const learn = (until: number) => {
     for (; next < Math.min(until, entries.length); next++) offer(sounds, parts, entries[next]!);
