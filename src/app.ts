@@ -173,6 +173,10 @@ export async function startApp(
     return compound ? [compound] : found;
   }
 
+  // What each line still asks for, to ask again once the connection is back.
+  const fetches = new WeakMap<Element, () => void>();
+  window.addEventListener("online", () => [...results.children].forEach((node) => fetches.get(node)?.()));
+
   // A line of text with its sentence above and its word cards in a row below.
   function passage(text: string, words: Word[], i: number, count: number): HTMLElement {
     const node = element("section", "", "passage");
@@ -190,7 +194,6 @@ export async function startApp(
     };
     // With what is known at once, and again when more has been fetched.
     tell();
-    void engine.compounds?.load(words).then((more) => more && tell());
     whole.querySelector(".line .tools")!.append(onlyNew());
     const kinds = wordClasses(words);
     const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, savedHere), w, engine, speak));
@@ -206,11 +209,16 @@ export async function startApp(
     };
     offerAll();
     link(whole, cards);
-    void engine.rest?.(words).then((more) => {
-      if (!more) return;
-      fillIn(cards, words, kinds, savedHere);
-      offerAll();
-    });
+    const fetchMore = () => {
+      void engine.compounds?.load(words).then((more) => more && tell());
+      void engine.rest?.(words).then((more) => {
+        if (!more) return;
+        fillIn(cards, words, kinds, savedHere);
+        offerAll();
+      });
+    };
+    fetchMore();
+    fetches.set(node, fetchMore);
     return node;
   }
 

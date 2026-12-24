@@ -4,7 +4,9 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { startApp, type Store } from "../src/app";
+import { compounds } from "../src/compounds";
 import { createDictionary } from "../src/dictionary";
+import { restLoader } from "../src/rest-words";
 import type { SavedWord } from "../src/saved";
 import type { Translate } from "../src/translator";
 import { loadWordSplitter, type Word } from "../src/words";
@@ -188,4 +190,24 @@ test("the answer of a review tells the reading though furigana is hidden", () =>
   expect(seen(".original")).toBe("hidden");
   expect(seen(".review")).toBe("visible");
   style.remove();
+});
+
+test("meanings that could not be fetched come once the connection is back", async () => {
+  let online = false;
+  const get = (async (url: string) => {
+    if (!online) throw new TypeError("Failed to fetch");
+    const word = { kanji: ["冷奴"], kana: ["ひややっこ"], meanings: ["cold tofu"] };
+    return { ok: true, json: async () => (url.startsWith("/words") ? [word] : { 食べ放題: ["たべほうだい", "all you can eat"] }) };
+  }) as never;
+  const lookup = createDictionary([{ kanji: ["猫"], kana: ["ねこ"], meanings: ["cat"] }]);
+  await startApp(root, async () => ({ split, lookup, rest: restLoader("/words", lookup, lookup.add, get), compounds: compounds("/compounds", get) }));
+  const input = root.querySelector("textarea")!;
+  input.value = "冷奴が食べ放題";
+  input.dispatchEvent(new Event("input"));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(root.textContent).not.toContain("cold tofu");
+  online = true;
+  window.dispatchEvent(new Event("online"));
+  await vi.waitFor(() => expect(root.textContent).toContain("cold tofu"));
+  expect(root.querySelector(".expressions")!.textContent).toContain("all you can eat");
 });
