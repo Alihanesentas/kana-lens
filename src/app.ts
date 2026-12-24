@@ -8,6 +8,7 @@ import { kanaChart } from "./kana-chart";
 import { kanjiPanel } from "./kanji-chart";
 import { knownKanji, markReadings, onlyNewToggle } from "./known-kanji";
 import { recentTexts, savedPanel } from "./lists";
+import { withoutMarks } from "./marks";
 import type { ReadPhoto } from "./ocr";
 import { romajiToKana, wordsForKana } from "./romaji-input";
 import { savedWords, type Store } from "./saved";
@@ -208,7 +209,7 @@ export async function startApp(
     const lines = japanese
       .split("\n")
       .map((line) => line.trim())
-      .map((line) => ({ line, words: engine.split(line).filter((w) => w.pos !== "記号") }))
+      .map((line) => ({ line, words: withoutMarks(engine.split(line)) }))
       .filter(({ words }) => words.length > 0);
     // A text is kept once typing pauses, so half-typed words are not.
     clearTimeout(keeping);

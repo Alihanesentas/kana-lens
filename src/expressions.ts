@@ -42,7 +42,10 @@ export function expressionsIn(words: Word[], lookup: (word: Word) => Entry[]): E
 }
 
 function longestFrom(words: Word[], from: number, lookup: (word: Word) => Entry[]) {
-  for (let to = Math.min(from + LONGEST, words.length); to > from + 1; to--) {
+  // Nothing means something together over a comma or a bracket.
+  const mark = words.slice(from, from + LONGEST).findIndex((word) => word.mark);
+  const until = mark < 0 ? from + LONGEST : from + mark + 1;
+  for (let to = Math.min(until, words.length); to > from + 1; to--) {
     const members = words.slice(from, to);
     if (isBare(members) || isAsked(members, words[to])) continue;
     const last = members.at(-1)!;

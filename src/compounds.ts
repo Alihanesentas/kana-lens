@@ -61,7 +61,7 @@ export function compounds(base: string, fetch = globalThis.fetch): Compounds {
     },
     load: async (words) => {
       // One starts where another word comes right after, which no particle or ending is.
-      const starts = words.filter((word, i) => i < words.length - 1 && word.pos !== "助詞" && word.pos !== "助動詞" && word.pos !== "記号");
+      const starts = words.filter((word, i) => i < words.length - 1 && !word.mark && word.pos !== "助詞" && word.pos !== "助動詞" && word.pos !== "記号");
       const wanted = [...new Set(starts.map((word) => fileOf(word.surface)))];
       // A map keeps its order, so those set again now are the last to go.
       for (const file of wanted) {

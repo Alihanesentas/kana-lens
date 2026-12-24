@@ -11,8 +11,8 @@ import { joinNumbers, type NumberToken } from "./number-words";
 import { toRomaji } from "./romaji";
 import { asUsual } from "./usual-words";
 
-// `meaning` is there for a number with its counter, which no dictionary lists. `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it.
-export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; pronunciation?: string; notes?: string[]; meaning?: string };
+// `meaning` is there for a number with its counter, which no dictionary lists. `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it. `mark` is the punctuation after the word, once it has been left out.
+export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; pronunciation?: string; notes?: string[]; meaning?: string; mark?: string };
 
 type Token = NumberToken & { notes?: string[] };
 

@@ -1,6 +1,7 @@
 // The phrases of a sentence mixed up, for the reader to put in order again. Japanese lets most of them
 // stand anywhere before the predicate, so another right order is taken as well.
 import { action, element } from "./dom";
+import { sentencesOf, withoutMarks } from "./marks";
 import { phrases, type Phrase } from "./phrases";
 import type { Word } from "./words";
 
@@ -11,15 +12,7 @@ type Piece = Phrase & { first: Word; last: Word };
 
 // The first sentence of the text that is neither too short to mix up nor too long to hold in mind.
 function sentenceToOrder(words: Word[]): Piece[] | undefined {
-  const sentences: Word[][] = [[]];
-  for (const word of words) {
-    if (word.pos === "記号") {
-      if (/[。．.！!？?\n]/.test(word.surface)) sentences.push([]);
-    } else {
-      sentences.at(-1)!.push(word);
-    }
-  }
-  for (const sentence of sentences) {
+  for (const sentence of sentencesOf(withoutMarks(words))) {
     const found = phrases(sentence);
     if (found.length < FEWEST || found.length > MOST) continue;
     // The same phrase twice could not be told apart.
