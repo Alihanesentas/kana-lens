@@ -35,6 +35,8 @@ const LANGUAGES: { code: Language; name: string; placeholder: string }[] = [
   { code: "tr", name: "Türkçe", placeholder: "Japoncasını görmek için Türkçe yazın" },
 ];
 
+const LONG = 300;
+
 export type Options = {
   translate?: Translate;
   // Translators from English and Turkish into Japanese. Without them only Japanese is read.
@@ -148,7 +150,7 @@ export async function startApp(
   engine.known = known;
   const onlyNew = onlyNewToggle(root, known, store);
   // Readings come with every sentence, card and list, some of them later.
-  new MutationObserver(() => markReadings(results, known)).observe(results, { childList: true, subtree: true });
+  new MutationObserver(() => known.some() && markReadings(results, known)).observe(results, { childList: true, subtree: true });
   input.disabled = false;
   scan?.enable();
   if (drawing) drawing.hidden = false;
@@ -223,11 +225,22 @@ export async function startApp(
 
   // Each line is read on its own: a scan puts every text it finds on a line of its own.
   let keeping: ReturnType<typeof setTimeout> | undefined;
+  type Line = { line: string; words: Word[] };
+  let shown: Line[] = [];
+  let drawingLater: ReturnType<typeof setTimeout> | undefined;
+  // A long text is read once typing pauses, as the cards of a hundred words take a slow phone a while.
   function read(japanese: string) {
+    clearTimeout(drawingLater);
+    if (japanese.length > LONG) drawingLater = setTimeout(() => readNow(japanese), 250);
+    else readNow(japanese);
+  }
+
+  function readNow(japanese: string) {
+    const known = new Map(shown.map((line) => [line.line, line]));
     const lines = japanese
       .split("\n")
       .map((line) => line.trim())
-      .map((line) => ({ line, words: withoutMarks(engine.split(line)) }))
+      .map((line): Line => known.get(line) ?? { line, words: withoutMarks(engine.split(line)) })
       .filter(({ words }) => words.length > 0);
     // A text is kept once typing pauses, so half-typed words are not.
     clearTimeout(keeping);
@@ -236,7 +249,26 @@ export async function startApp(
     clearTimeout(preparing);
     if (speak?.prepare && lines.length > 0) preparing = setTimeout(() => speak.prepare?.(toSay(lines.flatMap((l) => l.words))), 1000);
     translations.slice(lines.length).forEach((translation) => translation(""));
-    results.replaceChildren(...lines.map(({ line, words }, i) => passage(line, words, i, lines.length)));
+    show(lines);
+  }
+
+  // Lines that did not change stay as they are, with the cards the reader opened.
+  function show(lines: Line[]) {
+    const numbered = lines.length > 1 === shown.length > 1;
+    lines.forEach(({ line, words }, i) => {
+      const there = results.children[i];
+      if (!there || !numbered || shown[i]?.line !== line) {
+        const node = passage(line, words, i, lines.length);
+        if (there) there.replaceWith(node);
+        else results.append(node);
+        return;
+      }
+      // A translation that failed is asked for again.
+      const translation = translations[i]?.(line);
+      if (translation && !there.contains(translation)) there.querySelector(".translation")?.replaceWith(translation);
+    });
+    while (results.children.length > lines.length) results.lastElementChild!.remove();
+    shown = lines;
   }
   let preparing: ReturnType<typeof setTimeout> | undefined;
 

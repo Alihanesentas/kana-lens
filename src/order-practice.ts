@@ -77,6 +77,8 @@ function practice(pieces: Piece[], random: () => number): HTMLElement {
   };
 
   function draw() {
+    // The button pressed goes away: the keyboard stays with the practice.
+    if (node.contains(document.activeElement)) node.focus({ preventScroll: true });
     line.replaceChildren(
       ...placed.map((i) => tile(i, () => {
         placed = placed.filter((n) => n !== i);
@@ -112,6 +114,7 @@ function practice(pieces: Piece[], random: () => number): HTMLElement {
     placed = [];
     draw();
   }
+  node.tabIndex = -1;
   node.append(line, choices, status, controls);
   start();
   return node;

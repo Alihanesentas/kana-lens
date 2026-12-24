@@ -78,7 +78,7 @@ function toast(text: string, press?: () => void, label = "Show") {
   }
   document.body.append(node);
   toastShown = node;
-  setTimeout(() => node.remove(), 4000);
+  setTimeout(() => node.remove(), press ? 10_000 : 4000);
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -129,18 +129,37 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
 
   let query = "";
 
-  function listView(words: SavedWord[]): HTMLElement[] {
-    const list = element("ul");
-    for (const word of words) {
-      const row = element("li");
+  // The row of each word is kept, as drawing a thousand again for one saved word takes a while.
+  const rows = new WeakMap<SavedWord, HTMLElement>();
+
+  function rowOf(word: SavedWord): HTMLElement {
+    let row = rows.get(word);
+    if (!row) {
+      row = element("li");
       const name = action("", () => open(word.surface), "word");
       name.lang = "ja";
       name.append(...withReadings(word.surface, word.reading));
-      const remove = action("×", () => offerBack(saved.remove(word.surface)), "remove");
+      const remove = action("×", () => {
+        const buttons = () => [...node.querySelectorAll<HTMLElement>("li:not([hidden]) button.remove")];
+        const at = buttons().indexOf(remove);
+        const removed = saved.remove(word.surface);
+        // The keyboard goes on to the next word.
+        const left = buttons();
+        (left[at] ?? left[at - 1] ?? summary).focus({ preventScroll: true });
+        offerBack(removed);
+      }, "remove");
       remove.setAttribute("aria-label", `Remove ${word.surface}`);
       row.append(name, element("span", word.romaji, "romaji"), element("span", word.meaning, "meaning"), remove);
-      list.append(row);
+      rows.set(word, row);
     }
+    // Looking for a word may have hidden it.
+    row.hidden = false;
+    return row;
+  }
+
+  function listView(words: SavedWord[]): HTMLElement[] {
+    const list = element("ul");
+    list.append(...words.map(rowOf));
     const due = saved.due().length;
     const buttons = element("div", "", "tools");
     buttons.append(
@@ -242,12 +261,15 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
 
   function render() {
     const words = saved.list();
+    // Drawn again because of something pressed elsewhere, the review leaves the keyboard there.
+    const active = document.activeElement;
+    const elsewhere = active && active !== document.body && !node.contains(active);
     summary.textContent = `Saved words (${words.length})`;
     node.replaceChildren(summary, picker);
     if (review) {
       node.append(reviewView(review));
       // The next answer is one key press away.
-      node.querySelector<HTMLButtonElement>(".review button.primary, .review button.close")?.focus({ preventScroll: true });
+      if (!elsewhere) node.querySelector<HTMLButtonElement>(".review button.primary, .review button.close")?.focus({ preventScroll: true });
     } else node.append(...(words.length > 0 ? listView(words) : emptyView()));
   }
 
