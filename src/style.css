@@ -368,6 +368,7 @@ svg.strokes { display: block; width: 100%; height: 100%; }
 .parts .meaning { font-weight: 500; }
 .parts .readings { color: var(--muted); font-size: 0.875rem; }
 .parts .okurigana { opacity: 0.55; }
+.forms.pair td { padding-top: 0.5rem; }
 .parts .strokes { color: var(--muted); font-size: 0.75rem; }
 /* Short messages at the bottom of the screen. */
 .toast, .notice {

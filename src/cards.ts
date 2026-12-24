@@ -5,6 +5,7 @@ import { action, element, listenButton, svgElement, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
 import { toRomaji } from "./romaji";
+import { pairOf, pairTable } from "./verb-pairs";
 import type { SavedWords } from "./saved";
 import { scriptOf } from "./script";
 import type { Speak } from "./speech";
@@ -243,6 +244,8 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
       );
       more.append(list);
     }
+    const pair = pairOf(word, engine.lookup(word));
+    if (pair) more.insertBefore(pairTable(pair), more.querySelector(".parts"));
     node.append(more);
   };
   node.addEventListener("click", toggle);

@@ -341,6 +341,14 @@ describe("the forms of a verb or adjective", () => {
     app.root.querySelector("article")!.click();
     expect(forms(app.root)).toEqual([]);
   });
+
+  test("come with the verb that goes along with it, if there is one", async () => {
+    const opens = { ...word("開ける", "動詞"), reading: "アケル", conjugation: "一段" };
+    const app = await open(async () => ({ split: () => [opens], lookup: () => [] }));
+    app.type("開ける");
+    app.root.querySelector("article")!.click();
+    expect([...app.root.querySelectorAll(".pair td")].map((td) => td.textContent)).toEqual(["窓を開あける", "窓が開あく"]);
+  });
 });
 
 describe("stroke order", () => {
