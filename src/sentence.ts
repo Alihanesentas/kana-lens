@@ -4,6 +4,7 @@ import { action, element, listenButton, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import { numberList } from "./number-list";
 import { phrases } from "./phrases";
+import { copyButton } from "./copy-readings";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import { orderButton } from "./order-practice";
@@ -83,6 +84,7 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   const buttons = element("div", "", "tools");
   if (tools.speak) buttons.append(listenButton(tools.speak, text.trim(), "Listen to the sentence"));
   buttons.append(tools.furiganaToggle());
+  if (/\p{Script=Han}/u.test(text)) buttons.append(copyButton(text.trim(), words));
   line.append(buttons);
   node.append(line, element("p", romaji, "romaji"), structure(words));
   const numbers = numberList(text, tools.speak);
