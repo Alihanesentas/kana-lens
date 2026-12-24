@@ -96,6 +96,8 @@ describe("words the dictionary has only in another form", () => {
 
   test("a polite お is left out", () => {
     expect(meaning("古いお寺", "お寺")).toBe("temple");
+    // As the list of words that belong together asks, for what it put together itself.
+    expect(lookup({ surface: "お寺", base: "お寺", reading: "", romaji: "", pos: "名詞" })).toEqual([]);
   });
 
   test("a word it does not have at all stays without one", () => {
