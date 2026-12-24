@@ -62,6 +62,24 @@ describe("ways to review", () => {
     expect((await review()).button("Sound")).toBeUndefined();
   });
 
+  test("can ask for the word missing from the sentence it was met in", async () => {
+    const met = { ...cat, sentence: "猫が好きだ。猫は寝る。" };
+    const app = await review([met, dog]);
+    app.press("Sentence");
+    expect(app.front().querySelector(".gapped")!.textContent).toBe("＿＿が好きだ。＿＿は寝る。");
+    expect(app.front().querySelector(".hint")!.textContent).toBe("cat");
+    expect(app.view()).not.toContain("猫");
+    app.press("Show answer");
+    expect(app.view()).toContain("猫が好きだ");
+    app.press("Got it");
+    // The dog was saved without a sentence.
+    expect(app.front().textContent).toBe("dog");
+  });
+
+  test("offer the sentence only when a word has one", async () => {
+    expect((await review()).button("Sentence")).toBeUndefined();
+  });
+
   test("are remembered for the next review", async () => {
     const app = await review();
     app.press("Meaning");

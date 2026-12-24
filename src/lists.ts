@@ -195,7 +195,7 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
         way = chosen;
         played = undefined;
         render();
-      }, speak);
+      }, speak, saved.list().some((w) => w.sentence));
       view.append(ways, count, question(word, way, speak), controls, close);
       if (way === "sound" && played !== word) speak?.(word.reading);
       played = word;
