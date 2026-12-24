@@ -1,4 +1,5 @@
 // What stays on the device: recent texts and saved words, with review, export and backup.
+import { ENOUGH, findField } from "./find-saved";
 import { action, element, listenButton, withReadings } from "./dom";
 import type { SaveFile } from "./files";
 import { backup, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
@@ -106,6 +107,8 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
   // and whether the review began with no word due.
   let review: { queue: SavedWord[]; revealed: boolean; nothingDue?: boolean } | undefined;
 
+  let query = "";
+
   function listView(words: SavedWord[]): HTMLElement[] {
     const list = element("ul");
     for (const word of words) {
@@ -128,7 +131,9 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
       action("Review", () => startReview(false), "toggle"),
     );
     buttons.querySelector("button")!.title = "A file for Anki";
-    return [buttons, list];
+    if (words.length <= ENOUGH) return [buttons, list];
+    const find = findField(words, [...list.children] as HTMLElement[], query, (typed) => (query = typed));
+    return [buttons, find, list];
   }
 
   function emptyView(): HTMLElement[] {
