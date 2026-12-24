@@ -1,0 +1,137 @@
+// The splitter and the dictionary know every rare word, and so now and then take a very common one for
+// a rare one: いい for 言い, さん for "three", なん for "difficulty". Here such words, few and in nearly
+// every sentence, get what they are mostly meant to be.
+import type { Entry } from "./dictionary";
+
+type Token = {
+  surface_form: string;
+  basic_form: string;
+  pos: string;
+  pos_detail_1: string;
+  conjugated_type: string;
+  conjugated_form: string;
+  reading?: string;
+  pronunciation?: string;
+};
+
+// What follows 言い, as in 言います, 言いたい and 言いながら.
+const AFTER_STEM = new Set(["ます", "たい", "ながら", "なさる", "そう", "たがる", "すぎる", "つつ", "やすい", "にくい", "に", "はじめる", "出す", "続ける", "かける", "きる"]);
+
+// What one needs (お金がいる) rather than who is there (子供がいる).
+const NEEDED = /^(お?金|おかね|時間|じかん|ビザ|パスポート|許可|予約|勇気|助け|切符|鍵|傘|手間|説明|必要)$/;
+
+const one = <T extends Token>(token: T, over: Partial<Token>): T => ({ ...token, ...over });
+
+function joined<T extends Token>(a: T, b: T, over: Partial<Token>): T {
+  const said = (t: T) => t.reading ?? t.surface_form;
+  return one(a, {
+    surface_form: a.surface_form + b.surface_form,
+    basic_form: a.surface_form + b.surface_form,
+    conjugated_type: "*",
+    conjugated_form: "*",
+    reading: said(a) + said(b),
+    pronunciation: (a.pronunciation ?? said(a)) + (b.pronunciation ?? said(b)),
+    ...over,
+  });
+}
+
+// Goes through the words of a sentence and puts right the common ones the splitter gets wrong.
+export function asUsual<T extends Token>(tokens: T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    const { surface_form: text, basic_form: base, pos } = token;
+    const before = out.at(-1);
+    const next = tokens[i + 1];
+    const verb = pos === "動詞";
+    if (verb && text === "いい" && !(next && AFTER_STEM.has(next.basic_form))) {
+      out.push(one(token, { basic_form: "いい", pos: "形容詞", pos_detail_1: "自立", conjugated_type: "形容詞・イイ", conjugated_form: "基本形" }));
+    } else if (pos === "形容詞" && text === "よく" && base === "よく") {
+      out.push(one(token, { basic_form: "よい" }));
+    } else if (verb && text === "する" && token.conjugated_type.startsWith("五段")) {
+      out.push(one(token, { conjugated_type: "サ変・スル" }));
+    } else if (verb && text === "いる" && token.pos_detail_1 === "自立") {
+      const needed = before?.surface_form === "が" && NEEDED.test(out.at(-2)?.surface_form ?? "");
+      out.push(one(token, { conjugated_type: needed ? "五段・ラ行" : "一段" }));
+    } else if (verb && base === "降りる" && text === "降り" && /^[雨雪]$/.test(out.at(-2)?.surface_form ?? "") && before?.pos === "助詞") {
+      out.push(one(token, { basic_form: "降る", conjugated_type: "五段・ラ行" }));
+    } else if (verb && text === "いっ" && base === "いう" && next?.surface_form === "て" && /^(くる|来る|らっしゃる|いらっしゃる|まいる)$/.test(tokens[i + 2]?.basic_form ?? "")) {
+      out.push(one(token, { basic_form: "いく", conjugated_type: "五段・カ行促音便" }));
+    } else if (verb && text === "あさっ" && next?.surface_form === "て" && before?.surface_form !== "を") {
+      out.push(joined(token, next, { pos: "名詞", pos_detail_1: "副詞可能" }));
+      i++;
+    } else if (text === "なん" && next?.surface_form === "でも") {
+      out.push(joined(token, next, { pos_detail_1: "一般" }));
+      i++;
+    } else if ((text === "じゃ" && next?.surface_form === "あ") || (text === "あの" && pos === "フィラー" && next?.surface_form === "う")) {
+      out.push(joined(token, next, {}));
+      i++;
+    } else {
+      out.push(token);
+    }
+  }
+  return out;
+}
+
+type Asked = { surface: string; base: string; pos: string; detail?: string; conjugation?: string };
+
+// For a word and what the splitter says of it: the meaning that is mostly meant, by how the dictionary
+// puts it, and our own words where the dictionary does not have it.
+const MEANT: Record<string, [when: RegExp, meaning: RegExp, own?: string][]> = {
+  さん: [[/接尾/, /-san$/]],
+  くん: [[/接尾/, /^Mr;/]],
+  たち: [[/接尾/, /^pluralizing/]],
+  さ: [[/接尾/, /^-ness/]],
+  お: [[/^接頭詞/, /^honorific/]],
+  中: [[/接尾/, /^during; while; in/]],
+  なん: [[/名詞/, /^what$/]],
+  の: [[/^名詞/, /^nominalizes/, "makes a noun of what comes before it (泳ぐの: swimming)"]],
+  ん: [[/^名詞/, /^nominalizes/, "short for の, explains or stresses what is said (…んです)"]],
+  どんどん: [[/^副詞/, /^rapidly/]],
+  とおり: [[/非自立/, /^in accordance/, "the way that; just as (言うとおり: just as one says)"]],
+  わけ: [[/^名詞/, /^reason; cause/]],
+  いつか: [[/^名詞|^副詞/, /^some ?day/, "someday; sometime"]],
+  あまり: [[/^副詞/, /^\(not\) very/]],
+  ため: [[/^名詞/, /^sake; purpose/]],
+  すごい: [[/^形容詞/, /^amazing/]],
+  すごく: [[/^形容詞|^副詞/, /^awfully; very/]],
+  あげる: [[/^動詞/, /^to give$/]],
+  いける: [[/^動詞/, /^to be able to go/, "to be able to go; to be good enough (いけない: must not, bad)"]],
+  いる: [[/^動詞.*五段/, /^to be needed/]],
+  もうすぐ: [[/./, /^soon/, "soon; before long; nearly"]],
+  ごめんなさい: [[/./, /^I'm sorry/, "I'm sorry; excuse me"]],
+  ござる: [[/./, /^to be/, "to be; to have (very polite, as in ございます)"]],
+  らっしゃる: [[/./, /^to come/, "to come; to go; to be (respectful, short for いらっしゃる)"]],
+};
+
+// The verb that a potential comes from: 飲む for 飲める.
+const FROM_E = new Map([..."えうけくげぐせすてつねぬへふべぶめむれる"].flatMap((char, i, all) => (i % 2 ? [] : [[char, all[i + 1]!] as const])));
+function ableTo(base: string): string | undefined {
+  const stem = FROM_E.get(base.at(-2) ?? "");
+  return base.length > 2 && base.endsWith("る") && stem ? base.slice(0, -2) + stem : undefined;
+}
+
+// `found` with what is mostly meant put first. `find` looks another word up, for one the dictionary
+// lists only in another form: お寺 as 寺, 眠れる as 眠る.
+export function usualFirst(found: Entry[], word: Asked, find: (written: string) => Entry[]): Entry[] {
+  const kind = [word.pos, word.detail, word.conjugation].join();
+  const usual = MEANT[word.base]?.find(([when]) => when.test(kind));
+  if (usual) {
+    const [, meaning, own] = usual;
+    const entry = found.find((e) => e.meanings.some((m) => meaning.test(m)));
+    if (entry) {
+      const first = entry.meanings.find((m) => meaning.test(m))!;
+      const rest = entry.meanings.filter((m) => m !== first);
+      return [{ ...entry, meanings: [first, ...rest] }, ...found.filter((e) => e !== entry)];
+    }
+    if (own) return [{ kanji: [], kana: [word.base], meanings: [own] }, ...found];
+  }
+  if (found.length > 0) return found;
+  if (word.pos === "動詞" && word.conjugation?.startsWith("一段")) {
+    const plain = ableTo(word.base);
+    const verbs = plain ? find(plain).filter((e) => !e.pos || e.pos.some((p) => p.startsWith("v5"))) : [];
+    return verbs.map((e) => ({ ...e, meanings: e.meanings.map((m) => m.replace(/^to /, "can ")) }));
+  }
+  if (word.pos === "名詞" && /^[おご]\p{Script=Han}/u.test(word.base)) return find(word.base.slice(1));
+  return found;
+}

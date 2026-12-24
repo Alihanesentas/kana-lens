@@ -8,6 +8,7 @@ import { grammarNote } from "./grammar";
 import { asWritten, offerKana } from "./kana-sentences";
 import { joinNumbers, type NumberToken } from "./number-words";
 import { toRomaji } from "./romaji";
+import { asUsual } from "./usual-words";
 
 // `meaning` is there for a number with its counter, which no dictionary lists. `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it.
 export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; pronunciation?: string; notes?: string[]; meaning?: string };
@@ -72,7 +73,7 @@ export function loadWordSplitter(dicPath: string, read?: ReadFile): Promise<Spli
     const done = (error: unknown, tokenizer?: Tokenizer) => {
       if (error || !tokenizer) return reject(error);
       const split = (text: string) => {
-        const tokens = joinNumbers(text, asWritten(text, tokenizer.tokenize(text))).filter((t) => t.surface_form.trim() !== "");
+        const tokens = joinNumbers(text, asUsual(asWritten(text, tokenizer.tokenize(text)))).filter((t) => t.surface_form.trim() !== "");
         return joinCutWords(tokens).map(toWord);
       };
       resolve(Object.assign(split, { learn: (entries: Entry[]) => offerKana(tokenizer as Tokenizer & SplitterParts, entries) }));

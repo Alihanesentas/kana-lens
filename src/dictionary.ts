@@ -1,5 +1,6 @@
 import { toKatakana } from "./script";
 import type { Word } from "./words";
+import { usualFirst } from "./usual-words";
 
 export type Entry = {
   kanji: string[];
@@ -96,9 +97,10 @@ export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
     // Written with kanji it is mostly one word, and a dictionary file from before these were told apart
     // keeps its order. Sorting is stable, so the other entries keep theirs too.
     const likely = (e: Entry) => (hasKanji(word.base) || !e.pos ? 0 : likelihood(e, word));
-    return found
+    const sorted = found
       .map((entry) => ({ entry, match: match(entry), likely: likely(entry) }))
       .sort((a, b) => (a.match === b.match ? b.likely - a.likely : b.match - a.match))
       .map(({ entry }) => entry);
+    return role ? sorted : usualFirst(sorted, word, (written) => index.get(written) ?? []);
   };
 }
