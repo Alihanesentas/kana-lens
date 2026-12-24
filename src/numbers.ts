@@ -193,7 +193,9 @@ function ordinal(n: number): string {
 }
 
 type Match = { length: number; reading: string; meaning: string };
-type Find = (text: string) => Match | undefined;
+// `cut` tells whether a word ends so far into the text, when the text was split into words.
+type Cut = (length: number) => boolean;
+type Find = (text: string, cut?: Cut) => Match | undefined;
 
 // A run of digits is taken whole or not at all, so a long one does not send the search back and forth.
 const ARABIC = "\\d{1,3}(?:,\\d{3})+(?!\\d)|\\d+(?!\\d)";
@@ -253,7 +255,7 @@ const dateInSigns: Find = (text) => {
 
 const TIME = new RegExp(`^(午前|午後)?(?:(\\d{1,2}):(\\d{2})(?![\\d:])|(${NUMBER})時(?!間)(?:(半)|(${NUMBER})分(?!間))?)`);
 
-const time: Find = (text) => {
+const time: Find = (text, cut) => {
   const found = TIME.exec(text);
   if (!found) return undefined;
   const [whole, half, colonHour, colonMinute, hourText, thirty, minuteText] = found;
@@ -262,7 +264,8 @@ const time: Find = (text) => {
   // Shops open past midnight write 25時.
   if (hour > 29 || minute > 59) return undefined;
   // 一時停止 is a short stop, not one o'clock.
-  if (hourText && hasKanji(hourText) && startsWithKanji(text.slice(whole.length))) return undefined;
+  const apart = cut?.((half ?? "").length + (hourText ?? "").length) && cut(whole.length);
+  if (hourText && hasKanji(hourText) && !apart && startsWithKanji(text.slice(whole.length))) return undefined;
   const reading =
     ({ 午前: "ごぜん", 午後: "ごご" }[half ?? ""] ?? "") +
     (hour === 0 ? "れい" : sayBefore(hour, CLOCK)) +
@@ -303,7 +306,7 @@ const MONTH_COUNTER = /^[かカヵケヶ]月/;
 const names = Object.keys(COUNTERS).sort((a, b) => b.length - a.length);
 const COUNTED = new RegExp(`^(第|地下)?(${NUMBER})\\s?(${names.map((n) => n.replace("か月", "[かカヵケヶ]月")).join("|")})(半)?(目)?`);
 
-const counted: Find = (text) => {
+const counted: Find = (text, cut) => {
   const found = COUNTED.exec(text);
   if (!found) return undefined;
   const [, before, written, name] = found;
@@ -319,7 +322,8 @@ const counted: Find = (text) => {
     // Written with a single kanji it is often part of a longer word: 二人三脚, 三日月. 三日間, 二十歳
     // and 一日 with another count after it (一日三回) are not.
     const rest = text.slice(whole.length);
-    const alone = written!.length > 1 || name!.endsWith("間");
+    const apart = cut?.((before ?? "").length + written!.length) && cut(whole.length);
+    const alone = written!.length > 1 || name!.endsWith("間") || apart;
     if (!alone && (counter.digitsOnly || (startsWithKanji(rest) && !COUNTED.test(rest)))) return undefined;
   }
   if (name === "つ" && (n < 1 || n > 9)) return undefined;
@@ -358,7 +362,9 @@ const FINDERS: Find[] = [dateInSigns, date, time, yen, measure, counted];
 const plain = (text: string) =>
   text.replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/￥/g, "¥");
 
-export function numbersIn(original: string): NumberNote[] {
+// `cut` tells whether a word starts or ends at a place in the text, when it was split into words: then
+// 三本 in 三本飲む is known to be no part of a longer word.
+export function numbersIn(original: string, cut?: Cut): NumberNote[] {
   const text = plain(original);
   const notes: NumberNote[] = [];
   let at = 0;
@@ -369,7 +375,10 @@ export function numbersIn(original: string): NumberNote[] {
     const inside = /^[〇一二三四五六七八九十百千万億]/.test(rest) && /\p{Script=Han}/u.test(before) && notes.at(-1)?.text.at(-1) !== before;
     const price = PRICE.test(rest) && !/[数何幾]/.test(before);
     const led = inside && LEADS_IN.test(text.slice(Math.max(0, at - 2), at));
-    const match = inside && !price && !led ? undefined : FINDERS.map((find) => find(rest)).find(Boolean);
+    const apart = cut?.(at) && !/[数何幾第]/.test(before);
+    const from = at;
+    const match =
+      inside && !price && !led && !apart ? undefined : FINDERS.map((find) => find(rest, cut && ((length) => cut(from + length)))).find(Boolean);
     if (match) {
       notes.push({
         text: original.slice(at, at + match.length),
