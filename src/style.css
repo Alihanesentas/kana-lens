@@ -315,6 +315,14 @@ button.listen:hover { color: var(--seal); border-color: var(--seal); }
 .kanji { color: var(--kanji); }
 .hiragana { color: var(--hiragana); }
 .katakana { color: var(--katakana); }
+/* Every meaning of what is written, word by word, on an opened card. */
+.meanings { margin: 0 0.75rem 0.75rem; cursor: default; }
+.meanings summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.meanings .entry { padding: 0.5rem 0; }
+.meanings .entry + .entry { border-top: 1px solid var(--line); }
+.meanings .word { font-size: 1.125rem; }
+.meanings .kana { margin-left: 0.5rem; color: var(--hiragana); }
+.meanings ol { margin: 0.25rem 0 0; padding-left: 1.25rem; font-size: 0.9375rem; }
 .empty, .grammar { color: var(--muted); font-size: 0.8125rem; }
 .grammar { color: var(--seal); }
 /* A card with kanji opens to the whole row and lists its characters. */
