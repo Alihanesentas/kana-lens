@@ -264,6 +264,12 @@ article.lit { border-color: var(--seal); }
 .phrase:hover { border-color: var(--seal); }
 @keyframes flash { from { box-shadow: 0 0 0 3px var(--seal); } to { box-shadow: 0 0 0 3px transparent; } }
 
+/* Words that mean something of their own together. */
+.expressions { margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.expressions li { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 0.75rem; padding: 0.375rem 0; border-top: 1px solid var(--line); }
+.expressions .written { font-size: 1.25rem; line-height: 1.8; }
+.expressions .meaning { grid-column: 1; font-size: 0.875rem; }
+.expressions .tools { grid-area: 1 / 2 / 3 / 3; }
 /* The sentence cut into phrases, each with its role underneath. */
 .phrases { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
 .phrase {
