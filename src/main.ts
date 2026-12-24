@@ -90,6 +90,7 @@ startApp(document.querySelector<HTMLElement>("#app")!, async () => {
     json("/dictionary.json"),
     json("/kanji.json"),
   ]);
+  split.learn(words);
   const findKanji = createKanjiLookup(kanji);
   // Built on the first search, so that opening the app does not wait for it.
   let reverse: ((english: string) => Entry[]) | undefined;

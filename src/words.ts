@@ -1,9 +1,11 @@
 import kuromoji from "kuromoji";
 import DictionaryLoader from "kuromoji/src/loader/DictionaryLoader";
-import KuromojiTokenizer from "kuromoji/src/Tokenizer";
+import KuromojiTokenizer, { type SplitterParts } from "kuromoji/src/Tokenizer";
+import type { Entry } from "./dictionary";
 import type { ReadFile } from "./dictionary-file";
 import { everydayReadings } from "./everyday-readings";
 import { grammarNote } from "./grammar";
+import { asWritten, offerKana } from "./kana-sentences";
 import { joinNumbers, type NumberToken } from "./number-words";
 import { toRomaji } from "./romaji";
 
@@ -61,15 +63,19 @@ function buildWith(dicPath: string, read: ReadFile, done: (error: unknown, token
   loader.load((error, dictionaries) => (error ? done(error) : done(null, new KuromojiTokenizer(dictionaries))));
 }
 
+// `learn` gives it the words of the dictionary, to tell the nouns of a sentence written in kana alone.
+export type Splitter = ((text: string) => Word[]) & { learn: (entries: Entry[]) => void };
+
 // Without `read`, kuromoji fetches the files itself.
-export function loadWordSplitter(dicPath: string, read?: ReadFile): Promise<(text: string) => Word[]> {
+export function loadWordSplitter(dicPath: string, read?: ReadFile): Promise<Splitter> {
   return new Promise((resolve, reject) => {
     const done = (error: unknown, tokenizer?: Tokenizer) => {
       if (error || !tokenizer) return reject(error);
-      resolve((text) => {
-        const tokens = joinNumbers(text, tokenizer.tokenize(text)).filter((t) => t.surface_form.trim() !== "");
+      const split = (text: string) => {
+        const tokens = joinNumbers(text, asWritten(text, tokenizer.tokenize(text))).filter((t) => t.surface_form.trim() !== "");
         return joinCutWords(tokens).map(toWord);
-      });
+      };
+      resolve(Object.assign(split, { learn: (entries: Entry[]) => offerKana(tokenizer as Tokenizer & SplitterParts, entries) }));
     };
     if (read) buildWith(dicPath, read, done);
     else kuromoji.builder({ dicPath }).build(done);

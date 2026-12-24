@@ -10,6 +10,22 @@ declare module "kuromoji/src/loader/DictionaryLoader" {
 
 declare module "kuromoji/src/Tokenizer" {
   import type { IpadicFeatures, Tokenizer } from "kuromoji";
-  const KuromojiTokenizer: new (dictionaries: unknown) => Tokenizer<IpadicFeatures>;
+  // Its parts that kana-sentences.ts adds words to.
+  export type Lattice = { append: (node: object) => void };
+  export type SplitterParts = {
+    viterbi_builder: { trie: { lookup: (word: string) => number } };
+    token_info_dictionary: {
+      target_map: Record<number, (string | number)[]>;
+      dictionary: { getShort: (place: number) => number };
+      getFeatures: (id: string) => string;
+    };
+    getLattice: (text: string) => Lattice;
+  };
+  const KuromojiTokenizer: new (dictionaries: unknown) => Tokenizer<IpadicFeatures> & SplitterParts;
   export default KuromojiTokenizer;
+}
+
+declare module "kuromoji/src/viterbi/ViterbiNode" {
+  const ViterbiNode: new (id: number, cost: number, start: number, length: number, type: string, left: number, right: number, surface: string) => object;
+  export default ViterbiNode;
 }
