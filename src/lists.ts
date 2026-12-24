@@ -4,6 +4,7 @@ import type { SaveFile } from "./files";
 import { question, wayPicker, type Way } from "./review-ways";
 import { backup, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
 import { toHiragana } from "./script";
+import { seenIn } from "./seen-in";
 import type { Speak } from "./speech";
 
 const RECENT = "recent";
@@ -52,8 +53,11 @@ export function recentTexts(store: Store, open: (text: string) => void) {
 // A tab-separated file with the header lines Anki reads, one note per word.
 function ankiFile(words: SavedWord[]): string {
   const clean = (text: string) => text.replace(/[\t\n]+/g, " ");
-  const rows = words.map((w) => [w.surface, toHiragana(w.reading), w.romaji, w.meaning].map(clean).join("\t"));
-  const header = ["#separator:tab", "#html:false", "#columns:Word\tReading\tRomaji\tMeaning"];
+  const inSentences = words.some((w) => w.sentence);
+  const rows = words.map((w) =>
+    [w.surface, toHiragana(w.reading), w.romaji, w.meaning, ...(inSentences ? [w.sentence ?? ""] : [])].map(clean).join("\t"),
+  );
+  const header = ["#separator:tab", "#html:false", `#columns:Word\tReading\tRomaji\tMeaning${inSentences ? "\tSentence" : ""}`];
   return [...header, ...rows].join("\n") + "\n";
 }
 
@@ -203,6 +207,7 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
     front.append(...withReadings(word.surface, word.reading));
     const answer = element("div", "", "answer");
     answer.append(element("p", word.romaji, "romaji"), element("p", word.meaning, "meaning"));
+    if (word.sentence) answer.append(seenIn(word.sentence, word.surface));
     if (speak) answer.append(listenButton(speak, word.reading, `Listen to ${word.surface}`));
     controls.append(action("Again", next(false)), action("Got it", next(true), "primary"));
     view.append(count, front, answer, controls, close);
