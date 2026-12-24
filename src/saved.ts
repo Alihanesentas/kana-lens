@@ -2,7 +2,7 @@ export type Store = Pick<Storage, "getItem" | "setItem">;
 
 // `box` counts how many times in a row the word was known; `due` is when it is asked next,
 // in milliseconds since 1970. A word never reviewed has neither and is due at once.
-export type SavedWord = { surface: string; reading: string; romaji: string; meaning: string; box?: number; due?: number };
+export type SavedWord = { surface: string; reading: string; romaji: string; meaning: string; box?: number; due?: number; sentence?: string };
 
 const KEY = "saved";
 
@@ -15,7 +15,8 @@ const isSavedWord = (value: unknown): value is SavedWord => {
   const word = value as Record<string, unknown>;
   return (
     ["surface", "reading", "romaji", "meaning"].every((k) => typeof word[k] === "string") &&
-    ["box", "due"].every((k) => word[k] === undefined || typeof word[k] === "number")
+    ["box", "due"].every((k) => word[k] === undefined || typeof word[k] === "number") &&
+    (word.sentence === undefined || typeof word.sentence === "string")
   );
 };
 
