@@ -299,7 +299,7 @@ button.toggle[aria-pressed="true"] { color: var(--seal); border-color: var(--sea
 /* Readings over kanji. Hidden ones keep their space so the text does not jump. */
 ruby { ruby-position: over; }
 rt { font-size: 0.5em; color: var(--muted); font-family: system-ui, sans-serif; letter-spacing: 0; }
-.no-furigana rt { visibility: hidden; }
+.no-furigana rt, .only-new ruby.known rt { visibility: hidden; }
 
 /* A word of the sentence and its card point at each other. */
 .original .w { border-radius: 3px; cursor: pointer; transition: background-color 0.15s; }
@@ -468,6 +468,8 @@ svg.strokes { display: block; width: 100%; height: 100%; }
 }
 .parts .meaning { font-weight: 500; }
 .parts .readings { color: var(--muted); font-size: 0.875rem; }
+.parts .known-toggle { align-self: start; margin-left: auto; font-size: 0.75rem; }
+.parts button.listen + .known-toggle { margin-left: 0; }
 .parts .okurigana { opacity: 0.55; }
 .forms.pair td { padding-top: 0.5rem; }
 .parts .strokes { color: var(--muted); font-size: 0.75rem; }

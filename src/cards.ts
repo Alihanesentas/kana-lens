@@ -6,6 +6,7 @@ import { moreMeanings } from "./more-meanings";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
 import { moreForms } from "./more-forms";
+import { knownButton, type KnownKanji } from "./known-kanji";
 import { toRomaji } from "./romaji";
 import { pairOf, pairTable } from "./verb-pairs";
 import type { SavedWords } from "./saved";
@@ -28,6 +29,7 @@ export type Engine = {
   // Has `lookup` know more of the words it finds nothing for, if there is more to know.
   rest?: LoadRest;
   compounds?: Compounds;
+  known?: KnownKanji;
 };
 
 const BOOKMARK =
@@ -260,6 +262,9 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
             : kanaPart(c, speak, engine.strokes),
         ),
       );
+      chars.forEach((char, i) => {
+        if (engine.known && scriptOf([...char][0]!) === "kanji") list.children[i]!.append(knownButton(char, engine.known));
+      });
       more.append(list);
     }
     const pair = pairOf(word, engine.lookup(word));

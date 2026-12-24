@@ -6,6 +6,7 @@ import { drawPanel, type LoadShapes } from "./draw-kanji";
 import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
 import { kanjiPanel } from "./kanji-chart";
+import { knownKanji, markReadings, onlyNewToggle } from "./known-kanji";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
 import { romajiToKana, wordsForKana } from "./romaji-input";
@@ -133,6 +134,11 @@ export async function startApp(
     chart.after(panel);
     input.addEventListener("input", () => (panel.hidden = input.value.trim() !== ""));
   }
+  const known = knownKanji(store);
+  engine.known = known;
+  const onlyNew = onlyNewToggle(root, known, store);
+  // Readings come with every sentence, card and list, some of them later.
+  new MutationObserver(() => markReadings(results, known)).observe(results, { childList: true, subtree: true });
   input.disabled = false;
   scan?.enable();
   if (drawing) drawing.hidden = false;
@@ -172,6 +178,7 @@ export async function startApp(
     // With what is known at once, and again when more has been fetched.
     tell();
     void engine.compounds?.load(words).then((more) => more && tell());
+    whole.querySelector(".line .tools")!.append(onlyNew());
     const kinds = wordClasses(words);
     const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved && savedFrom(saved, text)), w, engine, speak));
     const row = element("div", "", "cards");
