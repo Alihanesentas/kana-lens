@@ -36,6 +36,7 @@ export function compounds(base: string, fetch = globalThis.fetch): Compounds {
   const files = new Map<number, File>();
   const loading = new Map<number, Promise<boolean>>();
   const entries = new Map<string, Entry>();
+  let asking = 0;
   const load = (file: number): Promise<boolean> => {
     let answer = loading.get(file);
     if (!answer) {
@@ -68,9 +69,11 @@ export function compounds(base: string, fetch = globalThis.fetch): Compounds {
         const kept = files.get(file);
         if (kept && files.delete(file)) files.set(file, kept);
       }
+      // The lines of a page are asked for at once, and none is let go before all of them are told.
+      if (asking === 0) for (const file of [...files.keys()].slice(0, Math.max(0, files.size - KEPT))) files.delete(file);
+      asking++;
       const answers = await Promise.allSettled(wanted.filter((file) => !files.has(file)).map(load));
-      const spare = Math.max(0, files.size - Math.max(KEPT, wanted.length));
-      for (const file of [...files.keys()].slice(0, spare)) files.delete(file);
+      asking--;
       return answers.some((answer) => answer.status === "fulfilled");
     },
   };
