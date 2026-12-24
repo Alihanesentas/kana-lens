@@ -4,6 +4,7 @@ import KuromojiTokenizer, { type SplitterParts } from "kuromoji/src/Tokenizer";
 import type { Entry } from "./dictionary";
 import type { ReadFile } from "./dictionary-file";
 import { grammarNote } from "./grammar";
+import { joinCounted } from "./how-many";
 import { asWritten, offerKana } from "./kana-sentences";
 import { joinNumbers, type NumberToken } from "./number-words";
 import { toRomaji } from "./romaji";
@@ -72,7 +73,7 @@ export function loadWordSplitter(dicPath: string, read?: ReadFile): Promise<Spli
     const done = (error: unknown, tokenizer?: Tokenizer) => {
       if (error || !tokenizer) return reject(error);
       const split = (text: string) => {
-        const tokens = joinNumbers(text, asUsual(asWritten(text, tokenizer.tokenize(text)))).filter((t) => t.surface_form.trim() !== "");
+        const tokens = joinNumbers(text, asUsual(joinCounted(asWritten(text, tokenizer.tokenize(text))))).filter((t) => t.surface_form.trim() !== "");
         return joinCutWords(tokens).map(toWord);
       };
       resolve(Object.assign(split, { learn: (entries: Entry[]) => offerKana(tokenizer as Tokenizer & SplitterParts, entries) }));
