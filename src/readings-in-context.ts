@@ -12,6 +12,8 @@ const GIVEN_UP = /^(仕事|会社|学校|タバコ|たばこ|煙草|酒|お酒|�
 // What becomes less full, rather than free.
 const EMPTIED = /^(腹|お腹|おなか|電車|バス|道|道路|車内|店内)$/;
 const EMPTY = /^(箱|瓶|びん|ビン|缶|コップ|財布|容器|バケツ|皿|グラス|ペットボトル|袋|鞄|かばん|バッグ)$/;
+// Where 所 is ジョ and not ショ.
+const JO = /^(喫煙|案内|休憩|洗面|避難|停留|保育|撮影|発電|給水|変電|研修|集積|売)$/;
 const HONOUR = /^(名|名誉|栄光|神聖|家名)$/;
 const COMPARED = /^(いい|良い|よい|悪い|早い|速い|安い|高い|好き|便利|簡単|楽|多い|大きい|小さい|強い|近い|正しい)$/;
 
@@ -70,6 +72,28 @@ export function readingInContext(tokens: Token[], i: number): string | undefined
       return "キタノホウ";
     case "頃":
       return /[時分日月年半]$/.test(before) ? "ゴロ" : undefined;
+    // On menus and signs.
+    case "丼":
+      return tokens[i - 1]?.pos === "名詞" ? "ドン" : undefined;
+    case "牛":
+      return after === "丼" ? "ギュウ" : undefined;
+    case "盛":
+      return /^(並|大|特|中|小)$/.test(before) ? "モリ" : undefined;
+    case "所":
+      return JO.test(before) ? "ジョ" : undefined;
+    case "女":
+      return after === "湯" ? "オンナ" : undefined;
+    case "男":
+      return after === "湯" ? "オトコ" : undefined;
+    case "行き":
+      return tokens[i - 1]?.pos_detail_1 === "固有名詞" ? "ユキ" : undefined;
+    case "小人":
+      return nearby(/大人|円|料金/) ? "ショウニン" : undefined;
+    case "々":
+      // 昔々 is cut in two.
+      return tokens[i - 1]?.reading;
+    case "唐":
+      return after.startsWith("揚") ? "カラ" : undefined;
     case "木の下":
       return "キノシタ";
   }
