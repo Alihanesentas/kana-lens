@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import kuromoji from "kuromoji";
+import { compoundFiles } from "../src/compounds.ts";
 import { toEntries } from "../src/jmdict.ts";
 import { toKanji } from "../src/kanji.ts";
 import { intoFiles } from "../src/rest-words.ts";
@@ -57,12 +58,26 @@ const known = await splitterWords();
 const wanted = (written) => known.has(written) && !common.has(written);
 const OLD = ["arch", "obs", "rare"];
 const alive = (word) => !word.sense.every((sense) => sense.misc?.some((tag) => OLD.includes(tag)));
-const others = (await download("jmdict-eng")).words.filter((word) => alive(word) && [...word.kanji, ...word.kana].some(({ text }) => wanted(text)));
+const living = (await download("jmdict-eng")).words.filter(alive);
+const others = living.filter((word) => [...word.kanji, ...word.kana].some(({ text }) => wanted(text)));
 const files = intoFiles(toEntries(others, rankOf), wanted);
 rmSync("public/words", { recursive: true, force: true });
 mkdirSync("public/words");
 files.forEach((list, i) => writeFileSync(`public/words/${i}.json`, JSON.stringify(list)));
 console.log(`${others.length} more entries written to public/words`);
+
+// Those the splitter cuts in two or more, as long as their kanji are ones to be met.
+const met = (word) => [...word.kanji[0].text].every((char) => !/\p{Script=Han}/u.test(char) || (rankOf(char) ?? Infinity) <= 2500);
+// What a sign says comes before what it is said for: お持ち帰り is takeaway, though slang comes first.
+const plain = (sense) => !sense.misc?.some((tag) => ["sl", "vulg", "joc", "derog", "net-sl", ...OLD].includes(tag));
+const joined = living
+  .filter((word) => word.kanji.length > 0 && met(word))
+  .map((word) => ({ ...word, sense: word.sense.some(plain) ? word.sense.filter(plain) : word.sense }));
+const compounds = compoundFiles(toEntries(joined, rankOf), (written) => known.has(written) || common.has(written));
+rmSync("public/compounds", { recursive: true, force: true });
+mkdirSync("public/compounds");
+compounds.forEach((file, i) => writeFileSync(`public/compounds/${i}.json`, JSON.stringify(file)));
+console.log(`${compounds.reduce((sum, file) => sum + Object.keys(file).length, 0)} compounds written to public/compounds`);
 
 // The word splitter loads its own data files over HTTP.
 cpSync("node_modules/kuromoji/dict", "public/dict", { recursive: true });

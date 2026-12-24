@@ -21,7 +21,13 @@ const canStart = (word: Word) => !isGrammar(word) && word.detail !== "非自立"
 // not 市内, and 今日は no greeting when something follows.
 const isBare = (members: Word[]) => {
   const [first, ...rest] = members;
-  return ["動詞", "名詞", "副詞", "形容詞"].includes(first!.pos) && rest.every((w) => isGrammar(w) || w.detail === "非自立") && rest.length < 3;
+  return ["動詞", "名詞", "副詞", "形容詞"].includes(first!.pos) && rest.every((w) => isGrammar(w) || w.detail === "非自立" || (w.pos === "動詞" && w.detail === "接尾")) && rest.length < 3;
+};
+
+// 何時から asks from what time, and is not いつから; その方が compares, and speaks of nobody.
+const isAsked = (members: Word[], next?: Word) => {
+  const text = members.map((w) => w.surface).join("");
+  return text.startsWith("何時") || (/^[こそあど]の方$/.test(text) && next?.surface === "が");
 };
 
 export function expressionsIn(words: Word[], lookup: (word: Word) => Entry[]): Expression[] {
@@ -38,7 +44,7 @@ export function expressionsIn(words: Word[], lookup: (word: Word) => Entry[]): E
 function longestFrom(words: Word[], from: number, lookup: (word: Word) => Entry[]) {
   for (let to = Math.min(from + LONGEST, words.length); to > from + 1; to--) {
     const members = words.slice(from, to);
-    if (isBare(members)) continue;
+    if (isBare(members) || isAsked(members, words[to])) continue;
     const last = members.at(-1)!;
     const before = members.slice(0, -1).map((w) => w.surface).join("");
     const text = before + last.surface;
