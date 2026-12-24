@@ -302,6 +302,8 @@ article.lit { border-color: var(--seal); }
 .practice .choices { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .practice .choices button { min-width: 3.5rem; font-size: 1.125rem; }
 .practice .choices button:disabled { text-decoration: line-through; }
+.practice .placed { min-height: 2.75rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+.practice.order button:disabled { text-decoration: none; opacity: 1; }
 .practice [role="status"] { min-height: 1.55em; color: var(--muted); font-size: 0.875rem; }
 button.listen {
   display: inline-grid;

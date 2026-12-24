@@ -4,6 +4,7 @@ import { groupByScript } from "./group";
 import { phrases } from "./phrases";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
+import { orderButton } from "./order-practice";
 import type { Word } from "./words";
 import { particleButton } from "./particle-practice";
 
@@ -85,10 +86,12 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   const mix = scriptMix(text);
   if (mix) node.append(mix);
   if (tools.translation) node.append(tools.translation);
-  const particles = particleButton(text.trim(), words, node);
-  if (particles) {
+  const practices = [particleButton(text.trim(), words, node), orderButton(words, node)].filter((button) => button !== undefined);
+  if (practices.length > 0) {
     const row = element("div", "", "tools");
-    row.append(particles);
+    row.append(...practices);
+    // One at a time: opening one closes the other.
+    row.addEventListener("click", ({ target }) => practices.find((b) => b !== target && b.getAttribute("aria-pressed") === "true")?.click(), true);
     node.append(row);
   }
   return node;
