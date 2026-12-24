@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
 import { startApp } from "../src/app";
-import { compoundFiles, compounds, fileOf, type File } from "../src/compounds";
+import { compoundFiles, compounds, fileOf, KEPT, type File } from "../src/compounds";
 import type { Entry } from "../src/dictionary";
 import type { Word } from "../src/words";
 
@@ -35,6 +35,26 @@ describe("compounds", () => {
     expect(known.find("立入禁止")).toBe(known.find("立入禁止"));
     expect(await known.load([word("立入"), word("禁止")])).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("are let go of when many others were needed since, and come back", async () => {
+    const char = (i: number) => String.fromCodePoint("立".codePointAt(0)! + i);
+    const files: Record<string, File> = { ...FILES };
+    for (let i = 1; i <= KEPT; i++) files[`/c/${fileOf(char(i))}.json`] = {};
+    const fetch = server(files);
+    const known = compounds("/c", fetch as unknown as typeof globalThis.fetch);
+    const start = [word("立入"), word("禁止")];
+    await known.load(start);
+    for (let i = 1; i < KEPT; i++) await known.load([word(char(i)), word("禁止")]);
+    expect(known.find("立入禁止")).toBeDefined();
+    await known.load(start);
+    await known.load([word(char(KEPT)), word("禁止")]);
+    // Used again a moment ago, so another one went.
+    expect(known.find("立入禁止")).toBeDefined();
+    for (let i = 1; i <= KEPT; i++) await known.load([word(char(i)), word("禁止")]);
+    expect(known.find("立入禁止")).toBeUndefined();
+    expect(await known.load(start)).toBe(true);
+    expect(known.find("立入禁止")).toBeDefined();
   });
 
   test("are not looked for after the last word, nor at a particle", async () => {
