@@ -2,6 +2,7 @@
 import { conjugate, type Form } from "./conjugate";
 import type { Entry } from "./dictionary";
 import { action, element, listenButton, svgElement, withReadings } from "./dom";
+import { moreMeanings } from "./more-meanings";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
 import { moreForms } from "./more-forms";
@@ -238,6 +239,9 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
     node.querySelector(".more")?.remove();
     if (!open) return;
     const more = element("div", "", "more");
+    // て shares its spelling with the って of "you said", and its note tells what it does.
+    const meanings = word.detail === "接続助詞" && word.notes?.length ? undefined : moreMeanings(engine.lookup(word), word.base);
+    if (meanings) more.append(meanings);
     if (forms) more.append(formsTable(forms));
     const others = moreForms(word, engine.lookup(word));
     if (others) more.append(others);
