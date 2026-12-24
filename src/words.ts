@@ -3,12 +3,13 @@ import DictionaryLoader from "kuromoji/src/loader/DictionaryLoader";
 import KuromojiTokenizer from "kuromoji/src/Tokenizer";
 import type { ReadFile } from "./dictionary-file";
 import { grammarNote } from "./grammar";
+import { joinNumbers, type NumberToken } from "./number-words";
 import { toRomaji } from "./romaji";
 
-// `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it.
-export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; pronunciation?: string; notes?: string[] };
+// `meaning` is there for a number with its counter, which no dictionary lists. `pronunciation` is how the word is said, with long vowels as ー (センセー for 先生); the voice reads it.
+export type Word = { surface: string; base: string; reading: string; romaji: string; pos: string; detail?: string; conjugation?: string; spoken?: string; pronunciation?: string; notes?: string[]; meaning?: string };
 
-type Token = kuromoji.IpadicFeatures & { notes?: string[] };
+type Token = NumberToken & { notes?: string[] };
 
 function toWord(token: Token): Word {
   const surface = token.surface_form;
@@ -25,7 +26,7 @@ function toWord(token: Token): Word {
 
   const conjugation = token.conjugated_type === "*" ? undefined : token.conjugated_type;
   const pronunciation = token.pronunciation ?? reading;
-  return { surface, base, reading, romaji: toRomaji(spoken), spoken, pronunciation, pos: token.pos, detail: token.pos_detail_1, conjugation, notes: token.notes };
+  return { surface, base, reading, romaji: toRomaji(spoken), spoken, pronunciation, pos: token.pos, detail: token.pos_detail_1, conjugation, notes: token.notes, ...(token.meaning && { meaning: token.meaning }) };
 }
 
 // A verb or adjective cut after a small tsu (行っ + た) is one spoken word.
@@ -65,7 +66,7 @@ export function loadWordSplitter(dicPath: string, read?: ReadFile): Promise<(tex
     const done = (error: unknown, tokenizer?: Tokenizer) => {
       if (error || !tokenizer) return reject(error);
       resolve((text) => {
-        const tokens = tokenizer.tokenize(text).filter((t) => t.surface_form.trim() !== "");
+        const tokens = joinNumbers(text, tokenizer.tokenize(text)).filter((t) => t.surface_form.trim() !== "");
         return joinCutWords(tokens).map(toWord);
       });
     };

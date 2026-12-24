@@ -48,7 +48,7 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
   const line = element("div", "", "word");
   line.append(title);
   if (speak) line.append(listenButton(speak, word.spoken ?? word.surface, `Listen to ${word.surface}`));
-  const firstMeaning = entries.flatMap((e) => e.meanings)[0] ?? word.notes?.[0] ?? "";
+  const firstMeaning = entries.flatMap((e) => e.meanings)[0] ?? word.meaning ?? word.notes?.[0] ?? "";
   if (saved) line.append(saveButton(saved, word, firstMeaning));
   const head = element("div", "", "head");
   head.append(line, element("p", word.romaji, "romaji"), element("p", kind, "class"));
@@ -65,6 +65,7 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
   }
 
   const meanings = entries.flatMap((e) => e.meanings).slice(0, 3);
+  if (meanings.length === 0 && word.meaning) meanings.push(word.meaning);
   if (meanings.length === 0) {
     const label = word.pos === "助動詞" ? "Grammar ending" : "No meaning found";
     body.prepend(element("p", label, "empty"));
