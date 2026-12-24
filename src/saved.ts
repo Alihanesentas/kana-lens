@@ -4,6 +4,9 @@ export type Store = Pick<Storage, "getItem" | "setItem">;
 // in milliseconds since 1970. A word never reviewed has neither and is due at once.
 export type SavedWord = { surface: string; reading: string; romaji: string; meaning: string; box?: number; due?: number; sentence?: string };
 
+// A word taken off the list, and where it stood.
+export type Removed = { word: SavedWord; at: number };
+
 const KEY = "saved";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -22,33 +25,58 @@ const isSavedWord = (value: unknown): value is SavedWord => {
 
 // Words the reader chose to keep, stored on the device, newest first.
 export function savedWords(store: Store) {
-  let words: SavedWord[] = [];
-  try {
-    const saved: unknown = JSON.parse(store.getItem(KEY) ?? "[]");
-    if (Array.isArray(saved)) words = saved.filter(isSavedWord);
-  } catch {
-    // A broken entry is replaced by the next word saved.
+  function read(): SavedWord[] {
+    try {
+      const saved: unknown = JSON.parse(store.getItem(KEY) ?? "[]");
+      return Array.isArray(saved) ? saved.filter(isSavedWord) : [];
+    } catch {
+      // A broken entry is replaced by the next word saved.
+      return [];
+    }
   }
-  // Told of every change, and of the word when one was just saved.
-  const listeners: ((added?: SavedWord) => void)[] = [];
+  let words = read();
+  let kept = true;
+  // Told of every change, and of the word when one was just saved or taken off.
+  const listeners: ((added?: SavedWord, removed?: Removed) => void)[] = [];
 
-  function write(next: SavedWord[], added?: SavedWord) {
+  function write(next: SavedWord[], added?: SavedWord, removed?: Removed) {
     words = next;
     try {
       store.setItem(KEY, JSON.stringify(words));
+      kept = true;
     } catch (error) {
       // Private browsing can refuse to store; the list still works until the page closes.
       console.error(error);
+      kept = false;
     }
-    listeners.forEach((listener) => listener(added));
+    listeners.forEach((listener) => listener(added, removed));
+  }
+
+  function remove(surface: string): Removed | undefined {
+    const at = words.findIndex((w) => w.surface === surface);
+    if (at < 0) return undefined;
+    const removed = { word: words[at]!, at };
+    write(words.filter((_, i) => i !== at), undefined, removed);
+    return removed;
   }
 
   return {
     list: () => words,
     has: (surface: string) => words.some((w) => w.surface === surface),
+    // Whether the last change was stored, and will be here the next time.
+    kept: () => kept,
     toggle(word: SavedWord) {
-      if (words.some((w) => w.surface === word.surface)) write(words.filter((w) => w.surface !== word.surface));
+      if (words.some((w) => w.surface === word.surface)) remove(word.surface);
       else write([word, ...words], word);
+    },
+    // Takes back a removal, with what was learned of the word.
+    putBack({ word, at }: Removed) {
+      if (!words.some((w) => w.surface === word.surface)) write([...words.slice(0, at), word, ...words.slice(at)]);
+    },
+    // Reads the list again after another tab has changed it.
+    reload() {
+      words = read();
+      listeners.forEach((listener) => listener());
     },
     // Several at once, before the older ones; a word already here is left as it is. Gives how many were added.
     addAll(list: SavedWord[]): number {
@@ -56,7 +84,7 @@ export function savedWords(store: Store) {
       if (missing.length > 0) write([...missing, ...words]);
       return missing.length;
     },
-    remove: (surface: string) => write(words.filter((w) => w.surface !== surface)),
+    remove,
     // The words to ask now.
     due: (now = Date.now()) => words.filter((w) => (w.due ?? 0) <= now),
     // When the first word not yet due comes up.
@@ -87,7 +115,7 @@ export function savedWords(store: Store) {
       if (missing.length > 0) write([...words, ...missing]);
       return missing.length;
     },
-    onChange: (listener: (added?: SavedWord) => void) => void listeners.push(listener),
+    onChange: (listener: (added?: SavedWord, removed?: Removed) => void) => void listeners.push(listener),
   };
 }
 

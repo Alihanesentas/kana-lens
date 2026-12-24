@@ -69,7 +69,8 @@ export function kanjiChart(list: Kanji[], open: (char: string) => void, store?: 
   show();
   // One may be marked on the card of a word as well.
   known.onChange(() => {
-    if (!marking) show();
+    // A chart that was put away after a restore is not drawn again.
+    if (!marking && node.parentNode) show();
   });
   node.append(tabs, line, cells);
   return node;

@@ -1,5 +1,6 @@
 // Grammar that takes several words: 〜てもいい is permission, which て, も and いい on their cards do not tell.
 import { element } from "./dom";
+import { sentencesOf } from "./marks";
 import type { Word } from "./words";
 
 export type Pattern = { name: string; text: string; meaning: string };
@@ -104,7 +105,13 @@ const leans = (word: Word, before?: Word) =>
   word.pos === "助詞" || word.pos === "助動詞" || ["接尾", "非自立", "特殊"].includes(word.detail ?? "") ||
   (word.base === "する" && before?.detail === "サ変接続");
 
+// No pattern reaches over the end of a sentence. Each is told of once.
 export function patternsIn(words: Word[]): Pattern[] {
+  const all = sentencesOf(words).flatMap(patternsOf);
+  return all.filter((pattern, i) => all.findIndex((p) => p.name === pattern.name) === i);
+}
+
+function patternsOf(words: Word[]): Pattern[] {
   const items = itemsOf(words);
   // Where each item starts in the line.
   const starts = new Map<number, number>();
@@ -127,8 +134,7 @@ export function patternsIn(words: Word[]): Pattern[] {
       spans.push({ name, meaning, from, to, text: words.slice(first, last + 1).map((w) => w.surface).join("") });
     }
   }
-  const ordered = spans.sort((a, b) => a.from - b.from);
-  return ordered.filter((span, i) => ordered.findIndex((s) => s.name === span.name) === i).map(({ name, text, meaning }) => ({ name, text, meaning }));
+  return spans.sort((a, b) => a.from - b.from).map(({ name, text, meaning }) => ({ name, text, meaning }));
 }
 
 export function patternList(words: Word[]): HTMLElement | undefined {

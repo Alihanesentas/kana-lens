@@ -9,7 +9,8 @@ import { moreForms } from "./more-forms";
 import { knownButton, type KnownKanji } from "./known-kanji";
 import { toRomaji } from "./romaji";
 import { pairOf, pairTable } from "./verb-pairs";
-import type { SavedWords } from "./saved";
+import type { SavedHere } from "./seen-in";
+import { showSaved } from "./save-all";
 import { scriptOf } from "./script";
 import type { Speak } from "./speech";
 import type { LoadStrokes, Strokes } from "./strokes";
@@ -36,22 +37,22 @@ const BOOKMARK =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' +
   '<path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
 
-function saveButton(saved: SavedWords, word: Word, meaning: string): HTMLButtonElement {
+function saveButton(saved: SavedHere, word: Word, meaning: string): HTMLButtonElement {
   const button = action("", (event) => {
     event.stopPropagation();
     saved.toggle({ surface: word.surface, reading: word.reading, romaji: word.romaji, meaning });
-    show();
+    showSaved(button, saved);
   }, "save");
-  const show = () => button.setAttribute("aria-pressed", String(saved.has(word.surface)));
   button.innerHTML = BOOKMARK;
   button.setAttribute("aria-label", `Save ${word.surface}`);
   button.title = "Save word";
-  show();
+  button.dataset.save = word.surface;
+  showSaved(button, saved);
   return button;
 }
 
 // Word and reading on top; meanings, grammar and scripts below the line.
-export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, saved?: SavedWords): HTMLElement {
+export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, saved?: SavedHere): HTMLElement {
   const node = element("article");
   const segments = groupByScript(word.surface);
   const title = element("h2");

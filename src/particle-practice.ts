@@ -98,6 +98,9 @@ function practice(text: string, words: Word[], random: () => number): HTMLElemen
     );
   }
 
+  // The button pressed goes away or rests: the keyboard stays with the practice.
+  const hold = () => node.contains(document.activeElement) && node.focus({ preventScroll: true });
+
   function ask() {
     draw();
     const i = asked[done]!;
@@ -105,11 +108,13 @@ function practice(text: string, words: Word[], random: () => number): HTMLElemen
     // Nearly any noun could be the topic when there is none yet, or own the noun after it.
     const not = [...(hasTopic ? [] : ["は"]), ...(words[i + 1]?.pos === "名詞" ? ["の"] : [])];
     let missed = false;
+    hold();
     choices.replaceChildren(
       ...choicesFor(right.base, random, not).map((particle) => {
         const button = action(particle, () => {
           if (particle !== right.base) {
             missed = true;
+            hold();
             button.disabled = true;
             status.textContent = `Not ${particle} in this sentence. Try another.`;
             return;
@@ -132,6 +137,7 @@ function practice(text: string, words: Word[], random: () => number): HTMLElemen
     status.textContent += asked.length > 1 ? ` ${count} right the first time.` : "";
     const again = element("div", "", "controls");
     again.append(action("Again", start, "toggle"));
+    hold();
     choices.replaceChildren();
     choices.after(again);
   }
@@ -139,9 +145,11 @@ function practice(text: string, words: Word[], random: () => number): HTMLElemen
   function start() {
     done = clean = 0;
     status.textContent = "";
+    hold();
     node.replaceChildren(line, choices, status);
     ask();
   }
+  node.tabIndex = -1;
   start();
   return node;
 }

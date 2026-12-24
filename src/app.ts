@@ -8,6 +8,7 @@ import { kanaChart } from "./kana-chart";
 import { kanjiPanel } from "./kanji-chart";
 import { knownKanji, markReadings, onlyNewToggle } from "./known-kanji";
 import { recentTexts, savedPanel } from "./lists";
+import { withoutMarks } from "./marks";
 import type { ReadPhoto } from "./ocr";
 import { romajiToKana, wordsForKana } from "./romaji-input";
 import { savedWords, type Store } from "./saved";
@@ -17,11 +18,11 @@ import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import { TranslationError } from "./google";
-import { saveAllButton } from "./save-all";
+import { saveAllButton, showSaved } from "./save-all";
 import { wordClasses } from "./word-class";
 import { spelling, type Entry } from "./dictionary";
 import type { Word } from "./words";
-import { savedFrom } from "./seen-in";
+import { savedFrom, type SavedHere } from "./seen-in";
 
 export type { Engine } from "./cards";
 export type { Store } from "./saved";
@@ -33,6 +34,8 @@ const LANGUAGES: { code: Language; name: string; placeholder: string }[] = [
   { code: "en", name: "English", placeholder: "Type English to see it in Japanese" },
   { code: "tr", name: "Türkçe", placeholder: "Japoncasını görmek için Türkçe yazın" },
 ];
+
+const LONG = 300;
 
 export type Options = {
   translate?: Translate;
@@ -104,8 +107,18 @@ export async function startApp(
       panel.open = false;
       panel.querySelector(".chart")?.remove();
     });
+  const known = knownKanji(store);
   const saved = store && savedWords(store);
-  const savedList = saved && savedPanel(saved, fill, saveFile, speak, store, rebuildCharts);
+  const savedList = saved && savedPanel(saved, fill, saveFile, speak, store, () => {
+    rebuildCharts();
+    known.refresh();
+  });
+  // A word can be saved on its card, among the expressions, all at once, and taken off the list.
+  saved?.onChange(() => results.querySelectorAll<HTMLElement>("[data-save]").forEach((button) => showSaved(button, saved)));
+  window.addEventListener("storage", ({ key }) => {
+    if (key === "saved") saved?.reload();
+    if (key === "known-kanji") known.refresh();
+  });
   // The chart is built the first time it is opened.
   const chart = document.createElement("details");
   chart.className = "kana";
@@ -134,11 +147,10 @@ export async function startApp(
     chart.after(panel);
     input.addEventListener("input", () => (panel.hidden = input.value.trim() !== ""));
   }
-  const known = knownKanji(store);
   engine.known = known;
   const onlyNew = onlyNewToggle(root, known, store);
   // Readings come with every sentence, card and list, some of them later.
-  new MutationObserver(() => markReadings(results, known)).observe(results, { childList: true, subtree: true });
+  new MutationObserver(() => known.some() && markReadings(results, known)).observe(results, { childList: true, subtree: true });
   input.disabled = false;
   scan?.enable();
   if (drawing) drawing.hidden = false;
@@ -161,6 +173,10 @@ export async function startApp(
     return compound ? [compound] : found;
   }
 
+  // What each line still asks for, to ask again once the connection is back.
+  const fetches = new WeakMap<Element, () => void>();
+  window.addEventListener("online", () => [...results.children].forEach((node) => fetches.get(node)?.()));
+
   // A line of text with its sentence above and its word cards in a row below.
   function passage(text: string, words: Word[], i: number, count: number): HTMLElement {
     const node = element("section", "", "passage");
@@ -169,46 +185,70 @@ export async function startApp(
       node.setAttribute("aria-label", `Text ${i + 1}`);
     }
     const translation = translate && (translations[i] ??= translator(translate))(text);
+    const savedHere = saved && savedFrom(saved, text);
     const whole = sentence(text, words, { translation, speak, furiganaToggle });
     const tell = () => {
-      const together = expressionList(words, meansTogether, { speak, saved });
+      const together = expressionList(words, meansTogether, { speak, saved: savedHere });
       whole.querySelector(".expressions")?.remove();
       if (together) whole.querySelector(".phrases")!.after(together);
     };
     // With what is known at once, and again when more has been fetched.
     tell();
-    void engine.compounds?.load(words).then((more) => more && tell());
     whole.querySelector(".line .tools")!.append(onlyNew());
     const kinds = wordClasses(words);
-    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, saved && savedFrom(saved, text)), w, engine, speak));
+    const cards = words.map((w, j) => expandable(card(w, engine.lookup(w), kinds[j]!, speak, savedHere), w, engine, speak));
     const row = element("div", "", "cards");
     row.append(...cards);
     node.append(whole, row);
-    const saveAll = saved && saveAllButton(words, engine.lookup, saved, () =>
-      cards.forEach((node, j) => node.querySelector("button.save")?.setAttribute("aria-pressed", String(saved.has(words[j]!.surface)))),
-    );
-    if (saveAll) row.before(saveAll);
+    // Again when more words have a meaning to be saved with.
+    const offerAll = () => {
+      const button = saved && saveAllButton(text, words, engine.lookup, saved);
+      if (!button) return;
+      node.querySelector(".save-all")?.remove();
+      row.before(button);
+    };
+    offerAll();
     link(whole, cards);
-    void engine.rest?.(words).then((more) => more && fillIn(cards, words, kinds));
+    const fetchMore = () => {
+      void engine.compounds?.load(words).then((more) => more && tell());
+      void engine.rest?.(words).then((more) => {
+        if (!more) return;
+        fillIn(cards, words, kinds, savedHere);
+        offerAll();
+      });
+    };
+    fetchMore();
+    fetches.set(node, fetchMore);
     return node;
   }
 
   // Gives the cards that had no meaning theirs, in place, as one may have been opened already.
-  function fillIn(cards: HTMLElement[], words: Word[], kinds: string[]) {
+  function fillIn(cards: HTMLElement[], words: Word[], kinds: string[], savedHere?: SavedHere) {
     cards.forEach((old, i) => {
       if (!old.querySelector(".body .empty")) return;
-      const fresh = card(words[i]!, engine.lookup(words[i]!), kinds[i]!, speak, saved);
+      const fresh = card(words[i]!, engine.lookup(words[i]!), kinds[i]!, speak, savedHere);
       for (const part of [".head", ".body"]) old.querySelector(part)!.replaceWith(fresh.querySelector(part)!);
     });
   }
 
   // Each line is read on its own: a scan puts every text it finds on a line of its own.
   let keeping: ReturnType<typeof setTimeout> | undefined;
+  type Line = { line: string; words: Word[] };
+  let shown: Line[] = [];
+  let drawingLater: ReturnType<typeof setTimeout> | undefined;
+  // A long text is read once typing pauses, as the cards of a hundred words take a slow phone a while.
   function read(japanese: string) {
+    clearTimeout(drawingLater);
+    if (japanese.length > LONG) drawingLater = setTimeout(() => readNow(japanese), 250);
+    else readNow(japanese);
+  }
+
+  function readNow(japanese: string) {
+    const known = new Map(shown.map((line) => [line.line, line]));
     const lines = japanese
       .split("\n")
       .map((line) => line.trim())
-      .map((line) => ({ line, words: engine.split(line).filter((w) => w.pos !== "記号") }))
+      .map((line): Line => known.get(line) ?? { line, words: withoutMarks(engine.split(line)) })
       .filter(({ words }) => words.length > 0);
     // A text is kept once typing pauses, so half-typed words are not.
     clearTimeout(keeping);
@@ -217,7 +257,26 @@ export async function startApp(
     clearTimeout(preparing);
     if (speak?.prepare && lines.length > 0) preparing = setTimeout(() => speak.prepare?.(toSay(lines.flatMap((l) => l.words))), 1000);
     translations.slice(lines.length).forEach((translation) => translation(""));
-    results.replaceChildren(...lines.map(({ line, words }, i) => passage(line, words, i, lines.length)));
+    show(lines);
+  }
+
+  // Lines that did not change stay as they are, with the cards the reader opened.
+  function show(lines: Line[]) {
+    const numbered = lines.length > 1 === shown.length > 1;
+    lines.forEach(({ line, words }, i) => {
+      const there = results.children[i];
+      if (!there || !numbered || shown[i]?.line !== line) {
+        const node = passage(line, words, i, lines.length);
+        if (there) there.replaceWith(node);
+        else results.append(node);
+        return;
+      }
+      // A translation that failed is asked for again.
+      const translation = translations[i]?.(line);
+      if (translation && !there.contains(translation)) there.querySelector(".translation")?.replaceWith(translation);
+    });
+    while (results.children.length > lines.length) results.lastElementChild!.remove();
+    shown = lines;
   }
   let preparing: ReturnType<typeof setTimeout> | undefined;
 

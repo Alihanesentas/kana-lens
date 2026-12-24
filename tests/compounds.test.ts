@@ -82,3 +82,17 @@ describe("compounds", () => {
     expect(root.querySelectorAll(".expressions")).toHaveLength(1);
   });
 });
+
+test("the compounds of a page of many lines are all told", async () => {
+  // As many files as there are lines, which is more than are kept.
+  const chars = Array.from({ length: KEPT + 20 }, (_, i) => String.fromCodePoint(0x4e00 + i));
+  const files = Object.fromEntries(chars.map((c) => [`/c/${fileOf(c)}.json`, { [`${c}禁止`]: ["きんし", "no"] } as File]));
+  const root = document.createElement("div");
+  const known = compounds("/c", server(files) as unknown as typeof globalThis.fetch);
+  await startApp(root, async () => ({ split: (text) => [word(text[0]!), word(text.slice(1))], lookup: () => [], compounds: known }));
+  const input = root.querySelector("textarea")!;
+  input.value = chars.map((c) => `${c}禁止`).join("\n");
+  input.dispatchEvent(new Event("input"));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(root.querySelectorAll(".expressions")).toHaveLength(chars.length);
+});
