@@ -141,7 +141,17 @@ export async function startApp(
     row.append(...cards);
     node.append(whole, row);
     link(whole, cards);
+    void engine.rest?.(words).then((more) => more && fillIn(cards, words, kinds));
     return node;
+  }
+
+  // Gives the cards that had no meaning theirs, in place, as one may have been opened already.
+  function fillIn(cards: HTMLElement[], words: Word[], kinds: string[]) {
+    cards.forEach((old, i) => {
+      if (!old.querySelector(".body .empty")) return;
+      const fresh = card(words[i]!, engine.lookup(words[i]!), kinds[i]!, speak, saved);
+      for (const part of [".head", ".body"]) old.querySelector(part)!.replaceWith(fresh.querySelector(part)!);
+    });
   }
 
   // Each line is read on its own: a scan puts every text it finds on a line of its own.
