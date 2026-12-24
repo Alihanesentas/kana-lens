@@ -113,6 +113,14 @@ function lengthened(kana: string): string[] {
   });
 }
 
+// The kana with one n taken for ん before a vowel or y, whose mark (gen'in, hon'ya) is mostly left out:
+// げにん → げんいん, ほにゃ → ほんや.
+const APART: Record<string, string> = { な: "んあ", に: "んい", ぬ: "んう", ね: "んえ", の: "んお", にゃ: "んや", にゅ: "んゆ", にょ: "んよ" };
+const separated = (kana: string): string[] =>
+  [...kana.matchAll(/に[ゃゅょ]|[なにぬねの](?![ゃゅょ])/g)]
+    .filter(({ index }) => index > 0)
+    .map(({ 0: n, index }) => kana.slice(0, index) + APART[n]! + kana.slice(index + n.length));
+
 const LIMIT = 8;
 // Longer than this it is a sentence, not a word with its long vowels left out.
 const LONGEST = 12;
@@ -125,8 +133,10 @@ export function wordsForKana(
   frequency?: (char: string) => number | undefined,
 ): Entry[] {
   const find = (said: string[]) => [...new Set([...new Set(said.flatMap(spellings))].flatMap(lookup))];
-  let said = [kana];
+  const apart = kana.length <= LONGEST ? separated(kana) : [];
+  let said = [kana, ...apart];
   let found = find(said);
+  const asTyped = new Set(find([kana]));
   for (let more = 0; more < 2 && found.length === 0 && kana.length <= LONGEST; more++) {
     said = [...new Set(said.flatMap(lengthened))];
     found = find(said);
@@ -137,6 +147,8 @@ export function wordsForKana(
     return kanji.length > 0 ? Math.max(...kanji.map((c) => frequency?.(c) ?? 3000)) : 800;
   };
   // Kanji given to a loanword, such as 珈琲, are seldom used.
-  const written = found.map((entry) => (/\p{Script=Katakana}/u.test(entry.kana[0] ?? "") ? { ...entry, kanji: [] } : entry));
-  return written.sort((a, b) => rank(a) - rank(b)).slice(0, LIMIT);
+  const written = (entry: Entry) => (/\p{Script=Katakana}/u.test(entry.kana[0] ?? "") ? { ...entry, kanji: [] } : entry);
+  const ranked = (list: Entry[]) => list.map(written).sort((a, b) => rank(a) - rank(b));
+  // What is said just as typed comes before what an ん was guessed for.
+  return [...ranked(found.filter((e) => asTyped.has(e))), ...ranked(found.filter((e) => !asTyped.has(e)))].slice(0, LIMIT);
 }
