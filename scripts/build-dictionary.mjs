@@ -23,13 +23,14 @@ async function download(name) {
 
 mkdirSync("public", { recursive: true });
 
-const entries = toEntries((await download("jmdict-eng-common")).words);
-writeFileSync("public/dictionary.json", JSON.stringify(entries));
-console.log(`${entries.length} entries written to public/dictionary.json`);
-
 const kanji = toKanji((await download("kanjidic2-en")).characters);
 writeFileSync("public/kanji.json", JSON.stringify(kanji));
 console.log(`${kanji.length} kanji written to public/kanji.json`);
+
+const ranks = new Map(kanji.map(({ char, frequency }) => [char, frequency]));
+const entries = toEntries((await download("jmdict-eng-common")).words, (char) => ranks.get(char));
+writeFileSync("public/dictionary.json", JSON.stringify(entries));
+console.log(`${entries.length} entries written to public/dictionary.json`);
 
 // The word splitter loads its own data files over HTTP.
 cpSync("node_modules/kuromoji/dict", "public/dict", { recursive: true });
