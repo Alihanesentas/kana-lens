@@ -76,7 +76,7 @@ export function asUsual<T extends Token>(tokens: T[]): T[] {
   return out;
 }
 
-type Asked = { surface: string; base: string; pos: string; detail?: string; conjugation?: string; meaning?: string };
+type Asked = { surface: string; reading: string; base: string; pos: string; detail?: string; conjugation?: string; meaning?: string };
 
 // For a word and what the splitter says of it: the meaning that is mostly meant, by how the dictionary
 // puts it, and our own words where the dictionary does not have it.
@@ -138,6 +138,7 @@ export function usualFirst(found: Entry[], word: Asked, find: (written: string) 
     const verbs = plain ? find(plain).filter((e) => !e.pos || e.pos.some((p) => p.startsWith("v5"))) : [];
     return verbs.map((e) => ({ ...e, meanings: e.meanings.map((m) => m.replace(/^to /, "can ")) }));
   }
-  if (word.pos === "名詞" && /^[おご]\p{Script=Han}/u.test(word.base)) return find(word.base.slice(1));
+  // Only for a word of the splitter's, which has a reading: お酒 put together from two is no word to tell of.
+  if (word.pos === "名詞" && word.reading && /^[おご]\p{Script=Han}/u.test(word.base)) return find(word.base.slice(1));
   return found;
 }
