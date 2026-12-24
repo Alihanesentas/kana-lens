@@ -67,7 +67,7 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
   head.append(line, element("p", word.romaji, "romaji"), element("p", kind, "class"));
   const body = element("div", "", "body");
   node.append(head, body);
-  const scripts = element("p", [...new Set(segments.map((s) => s.script))].join(" + "), "script");
+  const scripts = element("p", [...new Set(segments.map((s) => s.script))].filter((s) => s !== "other").join(" + "), "script");
 
   const notes = word.notes ?? [];
   if (notes.length > 0) body.append(element("p", notes.join(" · "), "grammar"));
