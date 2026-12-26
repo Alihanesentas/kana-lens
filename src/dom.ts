@@ -31,7 +31,7 @@ export function listenButton(speak: Speak, text: string, label: string): HTMLBut
   }, "listen");
   button.innerHTML = SPEAKER;
   button.setAttribute("aria-label", label);
-  button.title = label;
+  button.title = `${label}. Press again for slower.`;
   return button;
 }
 

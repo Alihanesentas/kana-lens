@@ -1,19 +1,23 @@
 import { deviceCamera, type OpenCamera } from "./camera";
 import { card, expandable, type Engine } from "./cards";
 import { action, element } from "./dom";
+import { drawPanel, type LoadShapes } from "./draw-kanji";
 import { downloadFile, type SaveFile } from "./files";
 import { kanaChart } from "./kana-chart";
+import { kanjiPanel } from "./kanji-chart";
 import { recentTexts, savedPanel } from "./lists";
 import type { ReadPhoto } from "./ocr";
+import { romajiToKana, wordsForKana } from "./romaji-input";
 import { savedWords, type Store } from "./saved";
 import { scanner, webSource, type Source } from "./scanner";
-import { hasJapanese } from "./script";
+import { hasJapanese, toKatakana } from "./script";
 import { link, sentence, translator } from "./sentence";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import { TranslationError } from "./google";
+import { saveAllButton } from "./save-all";
 import { wordClasses } from "./word-class";
-import type { Entry } from "./dictionary";
+import { spelling, type Entry } from "./dictionary";
 import type { Word } from "./words";
 
 export type { Engine } from "./cards";
@@ -22,7 +26,7 @@ export type { Store } from "./saved";
 export type Language = "ja" | "en" | "tr";
 
 const LANGUAGES: { code: Language; name: string; placeholder: string }[] = [
-  { code: "ja", name: "日本語", placeholder: "日本語を入力 / Type Japanese text" },
+  { code: "ja", name: "日本語", placeholder: "日本語を入力 / Type Japanese text or romaji" },
   { code: "en", name: "English", placeholder: "Type English to see it in Japanese" },
   { code: "tr", name: "Türkçe", placeholder: "Japoncasını görmek için Türkçe yazın" },
 ];
@@ -38,6 +42,8 @@ export type Options = {
   // The phone's own live camera; without it the browser camera and `readPhoto` are used.
   live?: Source;
   speak?: Speak;
+  // The strokes of all kanji, to find one by drawing it.
+  shapes?: LoadShapes;
   store?: Store;
   // Where exported and backed-up files go; the browser downloads them.
   saveFile?: SaveFile;
@@ -46,7 +52,7 @@ export type Options = {
 export async function startApp(
   root: HTMLElement,
   load: () => Promise<Engine>,
-  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, store, saveFile = downloadFile }: Options = {},
+  { translate, toJapanese, toEnglish, readPhoto, openCamera = deviceCamera, live, speak, shapes, store, saveFile = downloadFile }: Options = {},
 ): Promise<void> {
   const input = document.createElement("textarea");
   input.placeholder = LANGUAGES[0]!.placeholder;
@@ -96,12 +102,15 @@ export async function startApp(
   chart.className = "kana";
   chart.append(element("summary", "Kana chart"));
   chart.addEventListener("toggle", () => {
-    if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak));
+    if (chart.open && !chart.querySelector(".chart")) chart.append(kanaChart(speak, store));
   });
-  const extras = [recent?.node, savedList?.node, chart].filter((n): n is HTMLElement => Boolean(n));
+  let engine: Engine;
+  // Drawn kanji are added to the Japanese text, one after another.
+  const drawing = shapes && drawPanel(shapes, (char) => engine?.kanji?.(char)?.frequency, (char) => fill((from === "ja" ? input.value : "") + char));
+  if (drawing) drawing.hidden = true;
+  const extras = [recent?.node, savedList?.node, drawing, chart].filter((n): n is HTMLElement => Boolean(n));
   root.replaceChildren(...(scan ? scan.nodes : []), ...(switcher ? [switcher] : []), input, ...extras, status, found, results);
 
-  let engine: Engine;
   try {
     engine = await load();
   } catch (error) {
@@ -111,8 +120,14 @@ export async function startApp(
   }
 
   status.textContent = "";
+  if (engine.kanji?.all) {
+    const panel = kanjiPanel(engine.kanji.all, fill, store);
+    chart.after(panel);
+    input.addEventListener("input", () => (panel.hidden = input.value.trim() !== ""));
+  }
   input.disabled = false;
   scan?.enable();
+  if (drawing) drawing.hidden = false;
   // One translator for each line, so each keeps its own answer while the others change.
   const translations: ((text: string) => HTMLElement)[] = [];
   // Hiding the readings lets the reader test themself; the choice outlives each new sentence.
@@ -140,6 +155,10 @@ export async function startApp(
     const row = element("div", "", "cards");
     row.append(...cards);
     node.append(whole, row);
+    const saveAll = saved && saveAllButton(words, engine.lookup, saved, () =>
+      cards.forEach((node, j) => node.querySelector("button.save")?.setAttribute("aria-pressed", String(saved.has(words[j]!.surface)))),
+    );
+    if (saveAll) row.before(saveAll);
     link(whole, cards);
     return node;
   }
@@ -174,22 +193,38 @@ export async function startApp(
   // English or Turkish is turned into Japanese once typing pauses; an answer for older text is dropped.
   let asked = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  // The word as it is mostly written, unless that would open another one: くも is a cloud before a spider.
+  function toOpen(entry: Entry): string {
+    const written = spelling(entry);
+    const [word, ...others] = engine.split(written);
+    const opens = word && others.length === 0 ? engine.lookup(word)[0] : undefined;
+    return opens && opens !== entry ? (entry.kanji[0] ?? written) : written;
+  }
+
   // Dictionary words for what was typed, each opening as Japanese when chosen.
-  function showFound(english: string, entries: Entry[]) {
+  function showFound(typed: string, entries: Entry[]) {
     found.replaceChildren();
     if (entries.length === 0) return;
     const list = element("div", "", "list");
     for (const entry of entries) {
-      const written = entry.kanji[0] ?? entry.kana[0]!;
+      const written = toOpen(entry);
       const button = action("", () => fill(written));
       const word = element("span", written, "word");
       word.lang = "ja";
-      const kana = element("span", entry.kanji[0] ? entry.kana[0]! : "", "kana");
+      const kana = element("span", written === entry.kana[0] ? "" : entry.kana[0]!, "kana");
       kana.lang = "ja";
       button.append(word, kana, element("span", entry.meanings[0]!, "meaning"));
       list.append(button);
     }
-    found.append(element("p", `Japanese words for “${english}”`, "label"), list);
+    found.append(element("p", `Japanese words for “${typed}”`, "label"), list);
+  }
+
+  // Romaji is offered as the words it can mean, and as kana for what the dictionary does not list.
+  function showRomaji(typed: string, kana: string) {
+    const lookup = (said: string) => engine.lookup({ surface: said, base: said, reading: toKatakana(said), romaji: typed, pos: "名詞" });
+    const entries = wordsForKana(kana, lookup, (char) => engine.kanji?.(char)?.frequency);
+    const listed = entries.some((entry) => !entry.kanji[0] && entry.kana[0] === kana);
+    showFound(typed, listed ? entries : [...entries, { kanji: [], kana: [kana], meanings: ["as typed, in kana"] }]);
   }
 
   async function lookUp(text: string, mine: number) {
@@ -244,6 +279,8 @@ export async function startApp(
     clearTimeout(waiting);
     status.textContent = "";
     found.replaceChildren();
-    read(input.value);
+    const kana = romajiToKana(input.value);
+    if (kana) showRomaji(input.value.trim(), kana);
+    read(kana ? "" : input.value);
   });
 }

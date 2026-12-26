@@ -4,17 +4,20 @@ import type { Entry } from "./dictionary";
 import { action, element, listenButton, svgElement, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
+import { moreForms } from "./more-forms";
 import { toRomaji } from "./romaji";
 import type { SavedWords } from "./saved";
 import { scriptOf } from "./script";
 import type { Speak } from "./speech";
 import type { LoadStrokes, Strokes } from "./strokes";
 import type { Word } from "./words";
+import { writeButton } from "./writing";
 
 export type Engine = {
   split: (text: string) => Word[];
   lookup: (word: Word) => Entry[];
-  kanji?: (char: string) => Kanji | undefined;
+  // `all` is every kanji there is, for the chart by school grade.
+  kanji?: ((char: string) => Kanji | undefined) & { all?: Kanji[] };
   strokes?: LoadStrokes;
   // Japanese words for an English one, best first.
   find?: (english: string) => Entry[];
@@ -48,7 +51,7 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
   const line = element("div", "", "word");
   line.append(title);
   if (speak) line.append(listenButton(speak, word.spoken ?? word.surface, `Listen to ${word.surface}`));
-  const firstMeaning = entries.flatMap((e) => e.meanings)[0] ?? word.notes?.[0] ?? "";
+  const firstMeaning = entries.flatMap((e) => e.meanings)[0] ?? word.meaning ?? word.notes?.[0] ?? "";
   if (saved) line.append(saveButton(saved, word, firstMeaning));
   const head = element("div", "", "head");
   head.append(line, element("p", word.romaji, "romaji"), element("p", kind, "class"));
@@ -58,13 +61,14 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
 
   const notes = word.notes ?? [];
   if (notes.length > 0) body.append(element("p", notes.join(" · "), "grammar"));
-  // An explained ending needs no dictionary lines.
-  if (word.pos === "助動詞" && notes.length > 0) {
+  // An explained ending needs no dictionary lines, nor does て, which is not the って of "you said".
+  if (notes.length > 0 && (word.pos === "助動詞" || word.detail === "接続助詞")) {
     body.append(scripts);
     return node;
   }
 
   const meanings = entries.flatMap((e) => e.meanings).slice(0, 3);
+  if (meanings.length === 0 && word.meaning) meanings.push(word.meaning);
   if (meanings.length === 0) {
     const label = word.pos === "助動詞" ? "Grammar ending" : "No meaning found";
     body.prepend(element("p", label, "empty"));
@@ -127,7 +131,9 @@ function kanjiPart(char: string, kanji?: Kanji, speak?: Speak, strokes?: LoadStr
   const big = element("span", char, "char");
   big.lang = "ja";
   strokes?.(char).then((found) => {
-    if (found?.paths.length) big.replaceWith(strokeButton(char, found));
+    if (!found?.paths.length) return;
+    big.replaceWith(strokeButton(char, found));
+    info.append(writeButton(char, found, node));
   });
   const info = element("div");
   if (!kanji) {
@@ -195,6 +201,7 @@ function kanaPart(sound: string, speak?: Speak, strokes?: LoadStrokes): HTMLElem
       if (!found?.paths.length) return;
       big.replaceWith(strokeButton(sound, found));
       info.lastElementChild!.append(` · ${found.paths.length} ${found.paths.length === 1 ? "stroke" : "strokes"}`);
+      info.append(writeButton(sound, found, node));
     });
   }
   if (speak && !mark) node.append(listenButton(speak, sound, `Listen to ${sound}`));
@@ -232,6 +239,8 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
     if (!open) return;
     const more = element("div", "", "more");
     if (forms) more.append(formsTable(forms));
+    const others = moreForms(word, engine.lookup(word));
+    if (others) more.append(others);
     if (chars.length > 0) {
       const list = element("ul", "", "parts");
       list.append(

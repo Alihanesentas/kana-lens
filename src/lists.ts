@@ -1,6 +1,7 @@
 // What stays on the device: recent texts and saved words, with review, export and backup.
 import { action, element, listenButton, withReadings } from "./dom";
 import type { SaveFile } from "./files";
+import { question, wayPicker, type Way } from "./review-ways";
 import { backup, readBackup, type SavedWord, type SavedWords, type Store } from "./saved";
 import { toHiragana } from "./script";
 import type { Speak } from "./speech";
@@ -105,6 +106,9 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
   // While reviewing: the words still to answer, whether the answer is showing,
   // and whether the review began with no word due.
   let review: { queue: SavedWord[]; revealed: boolean; nothingDue?: boolean } | undefined;
+  let way: Way = "word";
+  // The word last played on its own, so drawing the panel again does not repeat it.
+  let played: SavedWord | undefined;
 
   function listView(words: SavedWord[]): HTMLElement[] {
     const list = element("ul");
@@ -176,10 +180,6 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
       view.append(element("p", `All done. ${whenNext()}`.trim(), "done"), close);
       return view;
     }
-    const front = element("p", "", "front");
-    front.lang = "ja";
-    if (state.revealed) front.append(...withReadings(word.surface, word.reading));
-    else front.textContent = word.surface;
     const count = element("p", `${state.queue.length} left`, "count");
     const controls = element("div", "", "controls");
     if (!state.revealed) {
@@ -187,9 +187,20 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
         state.revealed = true;
         render();
       }, "primary"));
-      view.append(count, front, controls, close);
+      const ways = wayPicker(way, (chosen) => {
+        way = chosen;
+        played = undefined;
+        render();
+      }, speak);
+      view.append(ways, count, question(word, way, speak), controls, close);
+      if (way === "sound" && played !== word) speak?.(word.reading);
+      played = word;
       return view;
     }
+    played = undefined;
+    const front = element("p", "", "front");
+    front.lang = "ja";
+    front.append(...withReadings(word.surface, word.reading));
     const answer = element("div", "", "answer");
     answer.append(element("p", word.romaji, "romaji"), element("p", word.meaning, "meaning"));
     if (speak) answer.append(listenButton(speak, word.reading, `Listen to ${word.surface}`));
@@ -201,6 +212,7 @@ export function savedPanel(saved: SavedWords, open: (text: string) => void, save
   // Only the words that are due, unless all are asked for.
   function startReview(all: boolean) {
     const queue = all ? saved.list() : saved.due();
+    played = undefined;
     review = { queue: [...queue], revealed: false, nothingDue: queue.length === 0 };
     render();
   }

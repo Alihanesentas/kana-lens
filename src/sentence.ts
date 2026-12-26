@@ -1,10 +1,12 @@
 // The whole sentence: furigana, romaji, the script mix and the translation.
 import { action, element, listenButton, withReadings } from "./dom";
 import { groupByScript } from "./group";
+import { numberList } from "./number-list";
 import { phrases } from "./phrases";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
 import type { Word } from "./words";
+import { particleButton } from "./particle-practice";
 
 // The words in the order they appear, with whatever lies between them kept as plain text.
 function annotate(text: string, words: Word[]): Node[] {
@@ -81,9 +83,17 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   buttons.append(tools.furiganaToggle());
   line.append(buttons);
   node.append(line, element("p", romaji, "romaji"), structure(words));
+  const numbers = numberList(text, tools.speak);
+  if (numbers) node.append(numbers);
   const mix = scriptMix(text);
   if (mix) node.append(mix);
   if (tools.translation) node.append(tools.translation);
+  const particles = particleButton(text.trim(), words, node);
+  if (particles) {
+    const row = element("div", "", "tools");
+    row.append(particles);
+    node.append(row);
+  }
   return node;
 }
 
