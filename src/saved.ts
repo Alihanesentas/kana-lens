@@ -22,19 +22,30 @@ const isSavedWord = (value: unknown): value is SavedWord => {
 // Words the reader chose to keep, stored on the device, newest first.
 export function savedWords(store: Store) {
   let words: SavedWord[] = [];
-  try {
-    const saved: unknown = JSON.parse(store.getItem(KEY) ?? "[]");
-    if (Array.isArray(saved)) words = saved.filter(isSavedWord);
-  } catch {
-    // A broken entry is replaced by the next word saved.
+  // What the store held when it was last read or written here.
+  let seen: string | null = null;
+  // Another tab may have changed the list since, and writing the one kept here would undo that.
+  function reload() {
+    try {
+      const stored = store.getItem(KEY);
+      if (stored === null || stored === seen) return;
+      seen = stored;
+      const saved: unknown = JSON.parse(stored);
+      if (Array.isArray(saved)) words = saved.filter(isSavedWord);
+    } catch {
+      // A broken entry is replaced by the next word saved.
+    }
   }
+  reload();
   // Told of every change, and of the word when one was just saved.
   const listeners: ((added?: SavedWord) => void)[] = [];
 
   function write(next: SavedWord[], added?: SavedWord) {
     words = next;
     try {
-      store.setItem(KEY, JSON.stringify(words));
+      const list = JSON.stringify(words);
+      store.setItem(KEY, list);
+      seen = list;
     } catch (error) {
       // Private browsing can refuse to store; the list still works until the page closes.
       console.error(error);
@@ -46,16 +57,24 @@ export function savedWords(store: Store) {
     list: () => words,
     has: (surface: string) => words.some((w) => w.surface === surface),
     toggle(word: SavedWord) {
-      if (words.some((w) => w.surface === word.surface)) write(words.filter((w) => w.surface !== word.surface));
-      else write([word, ...words], word);
+      // Whether to save or remove it goes by what the page shows.
+      const shown = words.some((w) => w.surface === word.surface);
+      reload();
+      const others = words.filter((w) => w.surface !== word.surface);
+      if (shown) write(others);
+      else write([words.find((w) => w.surface === word.surface) ?? word, ...others], word);
     },
     // Several at once, before the older ones; a word already here is left as it is. Gives how many were added.
     addAll(list: SavedWord[]): number {
+      reload();
       const missing = list.filter((word) => !words.some((w) => w.surface === word.surface));
       if (missing.length > 0) write([...missing, ...words]);
       return missing.length;
     },
-    remove: (surface: string) => write(words.filter((w) => w.surface !== surface)),
+    remove(surface: string) {
+      reload();
+      write(words.filter((w) => w.surface !== surface));
+    },
     // The words to ask now.
     due: (now = Date.now()) => words.filter((w) => (w.due ?? 0) <= now),
     // When the first word not yet due comes up.
@@ -65,6 +84,7 @@ export function savedWords(store: Store) {
     },
     // A known word waits longer each time; a missed one starts over and is due at once.
     answer(surface: string, knew: boolean, now = Date.now()) {
+      reload();
       write(
         words.map((w) => {
           if (w.surface !== surface) return w;
@@ -76,6 +96,7 @@ export function savedWords(store: Store) {
     // Words from a backup are added after the others; a word already here keeps its own progress.
     // Gives how many were added.
     restore(list: unknown[]): number {
+      reload();
       const known = new Set(words.map((w) => w.surface));
       const missing: SavedWord[] = [];
       for (const word of list.filter(isSavedWord)) {
