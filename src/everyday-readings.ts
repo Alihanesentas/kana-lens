@@ -23,6 +23,8 @@ const AFTER: Record<string, [RegExp, string]> = {
   間: [/^の$/, "アイダ"],
   辺: [/^[こそあど]の$/, "ヘン"],
   色: [/^何$/, "イロ"],
+  週: [/^先々$/, "シュウ"],
+  月: [/^先々$/, "ゲツ"],
 };
 
 // 中 is じゅう when it means all through or all over: 一日中, 日本中.
@@ -45,6 +47,12 @@ function readingOf(tokens: Token[], i: number): string | undefined {
   const own = AFTER[surface];
   if (own && before && own[0].test(before.surface_form)) return own[1];
   if (surface === "他" && pos === "接頭詞") return undefined;
+  // The week before last, not the distant future.
+  if (surface === "先々" && /^[週月]$/.test(after?.surface_form ?? "")) return "センセン";
+  // 食事の後, 食べた後 and この後 are said with あと; 5年後 and その後 keep ゴ.
+  if (surface === "後" && token.reading === "ノチ" && /^([のただ]|この|あの)$/.test(before?.surface_form ?? "")) return "アト";
+  // 被る is to wear, in all its forms.
+  if (token.basic_form === "被る") return token.reading?.replace(/^コウム/, "カブ");
   // 預け and 授け keep the ヅ of old spelling.
   if (/^[預授]け/.test(surface)) return token.reading?.replace("ヅ", "ズ");
   return READINGS[surface];
@@ -54,4 +62,17 @@ export const everydayReadings = <T extends Token>(tokens: T[]): T[] =>
   tokens.map((token, i) => {
     const reading = readingOf(tokens, i);
     return reading ? { ...token, reading, pronunciation: reading } : token;
+  });
+
+// The splitter takes 来られる for 来たる and れる (きたられる); it is 来る and られる, as in 来られない.
+export const comeForms = <T extends Token>(tokens: T[]): T[] =>
+  tokens.map((token, i) => {
+    if (token.surface_form === "来ら" && tokens[i + 1]?.basic_form === "れる") {
+      return { ...token, surface_form: "来", conjugated_type: "カ変・来ル", reading: "コ", pronunciation: "コ" };
+    }
+    if (token.basic_form === "れる" && tokens[i - 1]?.surface_form === "来ら") {
+      const reading = `ラ${token.reading}`;
+      return { ...token, surface_form: `ら${token.surface_form}`, basic_form: "られる", reading, pronunciation: reading };
+    }
+    return token;
   });
