@@ -1,5 +1,5 @@
 // The forms of a verb or adjective beyond the everyday ones, folded away on its card.
-import { conjugate, type Form } from "./conjugate";
+import { conjugate, isAru, typeAlone, type Form } from "./conjugate";
 import type { Entry } from "./dictionary";
 import { element } from "./dom";
 import type { Word } from "./words";
@@ -18,7 +18,7 @@ const ROWS: Record<string, [string, string, string]> = {
 };
 
 // What is said on purpose (can, let's, a command) is not said of these.
-const NOT_WILLED = ["ある", "分かる", "わかる", "できる", "出来る", "要る"];
+const NOT_WILLED = ["分かる", "わかる", "できる", "出来る", "要る"];
 const ABLE = /^to be (able|seen|heard)|^can\b/;
 
 type Willed = { can?: string; lets: string; passive: string; make: string; command: string };
@@ -55,7 +55,7 @@ function typeOf(base: string, type: string): string | undefined {
   if (type.startsWith("一段")) return "一段";
   // いる in kana is to be or to need, which change differently. ずる verbs are written language.
   if ((base === "いる" && type.startsWith("五段")) || type.endsWith("ズル")) return undefined;
-  return type;
+  return typeAlone(base, type);
 }
 
 function verb(base: string, given: string, meaning: string): [string, string | undefined][] | undefined {
@@ -70,14 +70,14 @@ function verb(base: string, given: string, meaning: string): [string, string | u
   const stem = polite.slice(0, -2);
   const { when, willed } = rest;
   // A verb the dictionary does not list is most often a "can" form already: 書ける.
-  const able = !meaning || ABLE.test(meaning) || NOT_WILLED.includes(base);
+  const able = !meaning || ABLE.test(meaning) || isAru(base) || NOT_WILLED.includes(base);
   const on = (form?: string) => (able ? undefined : form);
   return [
     ["polite negative", stem + "ません"],
     ["polite past", stem + "ました"],
     ["past negative", negative.slice(0, -1) + "かった"],
     ["want to", on(stem + "たい")],
-    ["be doing", base === "ある" ? undefined : te + "いる"],
+    ["be doing", isAru(base) ? undefined : te + "いる"],
     ["please do", on(te + "ください")],
     ["let’s", on(willed.lets)],
     ["can", on(willed.can)],
@@ -90,15 +90,19 @@ function verb(base: string, given: string, meaning: string): [string, string | u
   ];
 }
 
+// よい on its own or as the end of a longer word, but not つよい or きよい, which only sound like it.
+const YOI = /^(気持ち|心地|ここち|格好|かっこ|仲)?[よ良]い$/;
+
 function adjective(base: string, type: string): [string, string | undefined][] | undefined {
   if (!base.endsWith("い")) return undefined;
   // いい borrows its forms from よい, also at the end of 気持ちいい, which IPADIC says does not change.
   const fromYoi = base === "いい" || (base.endsWith("いい") && type === "不変化型");
   const stem = fromYoi ? base.slice(0, -2) + "よ" : base.slice(0, -1);
+  const nai = base === "ない" || base === "無い";
   // よい and ない take さ before そう and すぎる; only ない does so for both.
   // かわいそう is a word of its own: pitiful.
-  const looks = ["かわい", "可愛"].includes(stem) ? undefined : stem + (fromYoi || ["よ", "な"].includes(stem) ? "さそう" : "そう");
-  const too = stem + (stem === "な" ? "さすぎる" : "すぎる");
+  const looks = ["かわい", "可愛"].includes(stem) ? undefined : stem + (fromYoi || YOI.test(base) || nai ? "さそう" : "そう");
+  const too = stem + (nai ? "さすぎる" : "すぎる");
   return [
     ["polite negative", stem + "くないです"],
     ["polite past", stem + "かったです"],
