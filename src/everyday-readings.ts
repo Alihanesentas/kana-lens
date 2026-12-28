@@ -31,6 +31,17 @@ const HALF_DAY = /^午[前後]$/;
 // Only after 一: 一日中 is all day, but 三日中 is within three days and 日中 the daytime.
 const ALL_OF_ONE = /(^|[^十])一[日晩]$/;
 
+// The days of the week by their first kanji, as signs give them: 12月24日(木), 月〜金, 土・日・祝.
+const WEEKDAYS: Record<string, string> = { 月: "ゲツ", 火: "カ", 水: "スイ", 木: "モク", 金: "キン", 土: "ド", 日: "ニチ", 祝: "シュク" };
+const BETWEEN_DAYS = /^[・〜～~\-‐–ー－、,/／]$/;
+
+// Alone 月 is the moon and 水 water, so another day has to stand beside it, or a date or 毎週 before its brackets.
+function isWeekday(tokens: Token[], i: number): boolean {
+  const at = (place: number) => tokens[place]?.surface_form ?? "";
+  const beside = [-1, 1].some((step) => BETWEEN_DAYS.test(at(i + step)) && at(i + 2 * step) in WEEKDAYS);
+  return beside || (/^[(（]$/.test(at(i - 1)) && /^[)）]$/.test(at(i + 1)) && /([\d０-９日]|毎週)$/.test(at(i - 2)));
+}
+
 function readingOf(tokens: Token[], i: number): string | undefined {
   const token = tokens[i]!;
   const [before, after] = [tokens[i - 1], tokens[i + 1]];
@@ -42,6 +53,7 @@ function readingOf(tokens: Token[], i: number): string | undefined {
     if (ALL_OF_ONE.test(led) || ALL_THROUGH.test(before.surface_form)) return "ジュウ";
     if (HALF_DAY.test(before.surface_form)) return "チュウ";
   }
+  if (surface in WEEKDAYS && isWeekday(tokens, i)) return WEEKDAYS[surface];
   const own = AFTER[surface];
   if (own && before && own[0].test(before.surface_form)) return own[1];
   if (surface === "他" && pos === "接頭詞") return undefined;
