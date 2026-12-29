@@ -1,6 +1,7 @@
 // The word splitter gives each word one reading, and for some everyday words it is one hardly anyone
 // says: イデグチ for 出口, ニッポン for 日本, なに in 何ですか.
 import type kuromoji from "kuromoji";
+import { readingInContext } from "./readings-in-context";
 
 type Token = kuromoji.IpadicFeatures;
 
@@ -31,6 +32,9 @@ const HALF_DAY = /^午[前後]$/;
 // Only after 一: 一日中 is all day, but 三日中 is within three days and 日中 the daytime.
 const ALL_OF_ONE = /(^|[^十])一[日晩]$/;
 
+// What a word means only when it is read this way.
+const MEANS: Record<string, string> = { ジュップン: "10 minutes", ヒトケ: "sign of people about" };
+
 function readingOf(tokens: Token[], i: number): string | undefined {
   const token = tokens[i]!;
   const [before, after] = [tokens[i - 1], tokens[i + 1]];
@@ -52,6 +56,6 @@ function readingOf(tokens: Token[], i: number): string | undefined {
 
 export const everydayReadings = <T extends Token>(tokens: T[]): T[] =>
   tokens.map((token, i) => {
-    const reading = readingOf(tokens, i);
-    return reading ? { ...token, reading, pronunciation: reading } : token;
+    const reading = readingInContext(tokens, i) ?? readingOf(tokens, i);
+    return reading ? { ...token, reading, pronunciation: reading, ...(MEANS[reading] && { meaning: MEANS[reading] }) } : token;
   });

@@ -8,3 +8,5 @@ public/ocr/
 public/kanji.json
 public/strokes/
 public/voice/
+public/words/
+public/compounds/

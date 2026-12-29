@@ -357,6 +357,14 @@ describe("the forms of a verb or adjective", () => {
     app.root.querySelector("article")!.click();
     expect(forms(app.root)).toEqual([]);
   });
+
+  test("come with the verb that goes along with it, if there is one", async () => {
+    const opens = { ...word("開ける", "動詞"), reading: "アケル", conjugation: "一段" };
+    const app = await open(async () => ({ split: () => [opens], lookup: () => [] }));
+    app.type("開ける");
+    app.root.querySelector("article")!.click();
+    expect([...app.root.querySelectorAll(".pair td")].map((td) => td.textContent)).toEqual(["窓を開あける", "窓が開あく"]);
+  });
 });
 
 describe("stroke order", () => {
@@ -535,6 +543,23 @@ describe("the structure of the sentence", () => {
     expect(app.root.querySelector(".sentence .practice .text")!.textContent).toBe("猫＿好き");
     app.type("猫は好き。");
     expect(app.root.querySelector(".practice")).toBeNull();
+  });
+
+  test("has one practice open at a time", async () => {
+    const said = (surface: string, pos: string, detail: string) => ({ ...word(surface, pos), detail });
+    const words = [said("猫", "名詞", "一般"), said("は", "助詞", "係助詞"), said("魚", "名詞", "一般"), said("を", "助詞", "格助詞"), said("食べる", "動詞", "自立")];
+    const app = await open(async () => ({ split: () => words, lookup: () => [] }));
+    app.type("猫は魚を食べる");
+    const press = (name: string) => [...app.root.querySelectorAll("button")].find((b) => b.textContent === name)!.click();
+    press("Particles");
+    press("Word order");
+    expect(app.root.querySelectorAll(".practice")).toHaveLength(1);
+    expect(app.root.querySelector(".practice.order")).not.toBeNull();
+    expect(app.root.querySelector(".sentence")!.classList.contains("practising")).toBe(true);
+    press("Particles");
+    expect(app.root.querySelector(".practice.order")).toBeNull();
+    press("Particles");
+    expect(app.root.querySelector(".sentence")!.classList.contains("practising")).toBe(false);
   });
 
   test("lights the words and cards of a phrase while it is pointed at", async () => {

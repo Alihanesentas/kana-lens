@@ -1,5 +1,7 @@
 import { toKatakana } from "./script";
+import { fileOf } from "./rest-words";
 import type { Word } from "./words";
+import { usualFirst } from "./usual-words";
 
 export type Entry = {
   kanji: string[];
@@ -62,6 +64,11 @@ function meantFirst(meanings: string[], word: Word): string[] {
   return first ? [first, ...meanings.filter((meaning) => meaning !== first)] : meanings;
 }
 
+// All that a word means, what it brings itself first: 三日 is three days before it is the third.
+export const meaningsOf = (word: Word, entries: Entry[]): string[] => [
+  ...new Set([...(word.meaning ? [word.meaning] : []), ...entries.flatMap((entry) => entry.meanings)]),
+];
+
 // How far two readings go together from their start: a conjugated form shares only that with its
 // dictionary form, フッテ with フル.
 function together(a: string, b: string): number {
@@ -70,7 +77,10 @@ function together(a: string, b: string): number {
   return a === b ? Infinity : n;
 }
 
-export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
+// `add` takes in a file of the rest of the dictionary; it tells only of words that had no entry.
+export type Dictionary = ((word: Word) => Entry[]) & { add: (entries: Entry[], file: number) => void };
+
+export function createDictionary(entries: Entry[]): Dictionary {
   const index = new Map<string, Entry[]>();
   for (const entry of entries) {
     for (const spelling of new Set([...entry.kanji, ...entry.kana])) {
@@ -79,14 +89,26 @@ export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
       else index.set(spelling, [entry]);
     }
   }
+  const rest = new Map<string, Entry[]>();
+  const add: Dictionary["add"] = (more, file) => {
+    for (const entry of more) {
+      for (const spelling of new Set([...entry.kanji, ...entry.kana])) {
+        // The entry is in the files of its other spellings as well.
+        if (index.has(spelling) || fileOf(spelling) !== file) continue;
+        rest.set(spelling, [...(rest.get(spelling) ?? []), entry]);
+      }
+    }
+  };
 
-  return (word) => {
-    let found = index.get(word.base) ?? index.get(word.surface) ?? [];
+  const lookup = (word: Word): Entry[] => {
+    let found = index.get(word.base) ?? index.get(word.surface) ?? rest.get(word.base) ?? rest.get(word.surface) ?? [];
     // Grammar words share their spelling with unrelated nouns, such as は and 羽.
     const role = word.pos === "助詞" ? "particle" : word.pos === "助動詞" ? "auxiliary" : null;
     if (role) {
       found = found.flatMap((e) => (e[role] ? [{ ...e, meanings: meantFirst(e[role], word) }] : []));
     }
+    // A word that brings its own meaning is read one way only: 五分 as ごふん is no half, which is ごぶ.
+    if (word.meaning && word.base === word.surface) found = found.filter((e) => e.kana.some((k) => toKatakana(k) === word.reading));
     // Readings arrive in katakana while the dictionary mostly uses hiragana.
     const conjugated = word.base !== word.surface;
     const match = (e: Entry) => {
@@ -96,9 +118,11 @@ export function createDictionary(entries: Entry[]): (word: Word) => Entry[] {
     // Written with kanji it is mostly one word, and a dictionary file from before these were told apart
     // keeps its order. Sorting is stable, so the other entries keep theirs too.
     const likely = (e: Entry) => (hasKanji(word.base) || !e.pos ? 0 : likelihood(e, word));
-    return found
+    const sorted = found
       .map((entry) => ({ entry, match: match(entry), likely: likely(entry) }))
       .sort((a, b) => (a.match === b.match ? b.likely - a.likely : b.match - a.match))
       .map(({ entry }) => entry);
+    return role ? sorted : usualFirst(sorted, word, (written) => index.get(written) ?? []);
   };
+  return Object.assign(lookup, { add });
 }

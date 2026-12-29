@@ -1,3 +1,4 @@
+import { endsSentence, isCut } from "./marks";
 import type { Word } from "./words";
 
 // A content word with the particles and endings that follow it (a bunsetsu),
@@ -29,7 +30,8 @@ function follows(word: Word): boolean {
 // 東京 + 駅 is one noun, but a time word such as 明日 stands alone; 勉強 + する is one verb.
 const compounds = (last: Word, next: Word) =>
   (last.pos === "名詞" && next.pos === "名詞" && last.detail !== "副詞可能" && next.detail !== "副詞可能") ||
-  (last.detail === "サ変接続" && next.pos === "動詞" && next.base === "する");
+  // 営業時間 is one as well, though 時間 alone can say when.
+  (last.detail === "サ変接続" && ((next.pos === "動詞" && next.base === "する") || next.surface === "時間"));
 
 function roleOf(words: Word[]): string | undefined {
   const particles = words.filter((w) => w.pos === "助詞" && w.detail !== "終助詞" && w.detail !== "接続助詞");
@@ -50,14 +52,14 @@ function roleOf(words: Word[]): string | undefined {
 
 // A verb or adjective that ends right before a noun describes that noun (母が作ったケーキ).
 const describes = (phrase: Phrase, members: Word[], next?: Word) =>
-  phrase.role === "predicate" && next?.pos === "名詞" && members.at(-1)!.pos !== "助詞";
+  phrase.role === "predicate" && next?.pos === "名詞" && members.at(-1)!.pos !== "助詞" && !isCut(members.at(-1)!);
 
 export function phrases(words: Word[]): Phrase[] {
   const groups: number[][] = [];
   words.forEach((word, i) => {
     const group = groups.at(-1);
     const last = group && words[group.at(-1)!]!;
-    const joins = last && (follows(word) || last.pos === "接頭詞" || compounds(last, word));
+    const joins = last && !endsSentence(last) && (follows(word) || (!last.mark && (last.pos === "接頭詞" || compounds(last, word))));
     if (group && joins) group.push(i);
     else groups.push([i]);
   });

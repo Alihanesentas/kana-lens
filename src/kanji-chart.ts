@@ -1,28 +1,12 @@
 // The everyday kanji by the school grade that teaches them, to look into and to mark as known.
 import { action, element } from "./dom";
 import type { Kanji } from "./kanji";
+import { knownKanji } from "./known-kanji";
 import type { Store } from "./saved";
 
-const KNOWN = "known-kanji";
 // KANJIDIC gives 8 to the everyday kanji taught after the sixth grade.
 const GRADES = [1, 2, 3, 4, 5, 6, 8];
 const nameOf = (grade: number) => (grade === 8 ? "7+" : String(grade));
-
-function knownKanji(store?: Store) {
-  const known = new Set(store?.getItem(KNOWN) ?? "");
-  return {
-    has: (char: string) => known.has(char),
-    toggle(char: string) {
-      if (!known.delete(char)) known.add(char);
-      try {
-        store?.setItem(KNOWN, [...known].join(""));
-      } catch (error) {
-        // Private browsing can refuse to store; the marks still show until the page closes.
-        console.error(error);
-      }
-    },
-  };
-}
 
 export function kanjiChart(list: Kanji[], open: (char: string) => void, store?: Store): HTMLElement {
   const known = knownKanji(store);
@@ -83,6 +67,11 @@ export function kanjiChart(list: Kanji[], open: (char: string) => void, store?: 
   const line = element("div", "", "known-line");
   line.append(count, mark);
   show();
+  // One may be marked on the card of a word as well.
+  known.onChange(() => {
+    // A chart that was put away after a restore is not drawn again.
+    if (!marking && node.parentNode) show();
+  });
   node.append(tabs, line, cells);
   return node;
 }

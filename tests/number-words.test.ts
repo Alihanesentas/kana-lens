@@ -88,8 +88,8 @@ describe("the card of a number", () => {
     expect(node.textContent).not.toContain("No meaning found");
   });
 
-  test("leaves the meaning to the dictionary when it has one", () => {
+  test("tells the meaning of the number first, then what the dictionary has", () => {
     const node = card(word(), [{ kanji: ["3本"], kana: ["さんぼん"], meanings: ["ippon"] }], "number");
-    expect([...node.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["ippon"]);
+    expect([...node.querySelectorAll("li")].map((li) => li.textContent)).toEqual([word().meaning, "ippon"]);
   });
 });

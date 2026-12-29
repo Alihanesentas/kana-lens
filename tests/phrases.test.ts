@@ -123,3 +123,10 @@ describe("grouping a sentence into phrases", () => {
     ]);
   });
 });
+
+test("時間 after what is done in it belongs to the same noun, but not after when it is", () => {
+  const time = w("時間", "名詞", "副詞可能");
+  const is = w("は", "助詞", "係助詞");
+  expect(shown([w("営業", "名詞", "サ変接続"), time, is]).map(([text]) => text)).toEqual(["営業時間は"]);
+  expect(shown([w("昨日", "名詞", "副詞可能"), time, is]).map(([text]) => text)).toEqual(["昨日", "時間は"]);
+});

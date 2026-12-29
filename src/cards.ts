@@ -1,15 +1,21 @@
 // The word cards and what they open to: forms, kanji and stroke order.
 import { conjugate, type Form } from "./conjugate";
-import type { Entry } from "./dictionary";
+import { meaningsOf, type Entry } from "./dictionary";
 import { action, element, listenButton, svgElement, withReadings } from "./dom";
+import { moreMeanings } from "./more-meanings";
 import { groupByScript } from "./group";
 import type { Kanji } from "./kanji";
 import { moreForms } from "./more-forms";
+import { knownButton, type KnownKanji } from "./known-kanji";
 import { toRomaji } from "./romaji";
-import type { SavedWords } from "./saved";
+import { pairOf, pairTable } from "./verb-pairs";
+import type { SavedHere } from "./seen-in";
+import { showSaved } from "./save-all";
 import { scriptOf } from "./script";
 import type { Speak } from "./speech";
 import type { LoadStrokes, Strokes } from "./strokes";
+import type { Compounds } from "./compounds";
+import type { LoadRest } from "./rest-words";
 import type { Word } from "./words";
 import { writeButton } from "./writing";
 
@@ -21,28 +27,32 @@ export type Engine = {
   strokes?: LoadStrokes;
   // Japanese words for an English one, best first.
   find?: (english: string) => Entry[];
+  // Has `lookup` know more of the words it finds nothing for, if there is more to know.
+  rest?: LoadRest;
+  compounds?: Compounds;
+  known?: KnownKanji;
 };
 
 const BOOKMARK =
   '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' +
   '<path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
 
-function saveButton(saved: SavedWords, word: Word, meaning: string): HTMLButtonElement {
+function saveButton(saved: SavedHere, word: Word, meaning: string): HTMLButtonElement {
   const button = action("", (event) => {
     event.stopPropagation();
     saved.toggle({ surface: word.surface, reading: word.reading, romaji: word.romaji, meaning });
-    show();
+    showSaved(button, saved);
   }, "save");
-  const show = () => button.setAttribute("aria-pressed", String(saved.has(word.surface)));
   button.innerHTML = BOOKMARK;
   button.setAttribute("aria-label", `Save ${word.surface}`);
   button.title = "Save word";
-  show();
+  button.dataset.save = word.surface;
+  showSaved(button, saved);
   return button;
 }
 
 // Word and reading on top; meanings, grammar and scripts below the line.
-export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, saved?: SavedWords): HTMLElement {
+export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, saved?: SavedHere): HTMLElement {
   const node = element("article");
   const segments = groupByScript(word.surface);
   const title = element("h2");
@@ -51,13 +61,13 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
   const line = element("div", "", "word");
   line.append(title);
   if (speak) line.append(listenButton(speak, word.spoken ?? word.surface, `Listen to ${word.surface}`));
-  const firstMeaning = entries.flatMap((e) => e.meanings)[0] ?? word.meaning ?? word.notes?.[0] ?? "";
+  const firstMeaning = meaningsOf(word, entries)[0] ?? word.notes?.[0] ?? "";
   if (saved) line.append(saveButton(saved, word, firstMeaning));
   const head = element("div", "", "head");
   head.append(line, element("p", word.romaji, "romaji"), element("p", kind, "class"));
   const body = element("div", "", "body");
   node.append(head, body);
-  const scripts = element("p", [...new Set(segments.map((s) => s.script))].join(" + "), "script");
+  const scripts = element("p", [...new Set(segments.map((s) => s.script))].filter((s) => s !== "other").join(" + "), "script");
 
   const notes = word.notes ?? [];
   if (notes.length > 0) body.append(element("p", notes.join(" · "), "grammar"));
@@ -67,14 +77,13 @@ export function card(word: Word, entries: Entry[], kind: string, speak?: Speak, 
     return node;
   }
 
-  const meanings = entries.flatMap((e) => e.meanings).slice(0, 3);
-  if (meanings.length === 0 && word.meaning) meanings.push(word.meaning);
+  const meanings = meaningsOf(word, entries).slice(0, 3);
   if (meanings.length === 0) {
     const label = word.pos === "助動詞" ? "Grammar ending" : "No meaning found";
     body.prepend(element("p", label, "empty"));
   } else {
     const list = element("ul");
-    list.append(...[...new Set(meanings)].map((m) => element("li", m)));
+    list.append(...meanings.map((m) => element("li", m)));
     body.prepend(list);
   }
   body.append(scripts);
@@ -238,6 +247,9 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
     node.querySelector(".more")?.remove();
     if (!open) return;
     const more = element("div", "", "more");
+    // て shares its spelling with the って of "you said", and its note tells what it does.
+    const meanings = word.detail === "接続助詞" && word.notes?.length ? undefined : moreMeanings(engine.lookup(word), word.base);
+    if (meanings) more.append(meanings);
     if (forms) more.append(formsTable(forms));
     const others = moreForms(word, engine.lookup(word));
     if (others) more.append(others);
@@ -250,8 +262,13 @@ export function expandable(node: HTMLElement, word: Word, engine: Engine, speak?
             : kanaPart(c, speak, engine.strokes),
         ),
       );
+      chars.forEach((char, i) => {
+        if (engine.known && scriptOf([...char][0]!) === "kanji") list.children[i]!.append(knownButton(char, engine.known));
+      });
       more.append(list);
     }
+    const pair = pairOf(word, engine.lookup(word));
+    if (pair) more.insertBefore(pairTable(pair), more.querySelector(".parts"));
     node.append(more);
   };
   node.addEventListener("click", toggle);

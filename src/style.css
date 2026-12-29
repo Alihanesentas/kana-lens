@@ -145,15 +145,26 @@ textarea {
 }
 .review .count { color: var(--muted); font-size: 0.75rem; }
 .review .front { font-size: 2.5rem; line-height: 1.6; }
-.review .ways { display: flex; gap: 0.375rem; }
+.review .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.375rem; }
+/* The answer tells the reading though it is hidden elsewhere. */
+.saved .review .front rt { visibility: visible; }
+.review .front.by-sentence { display: grid; gap: 0.5rem; font-size: 1.25rem; line-height: 1.7; }
+.review .front .gap { color: var(--seal); }
+.review .front .hint { color: var(--muted); font-size: 0.9375rem; }
 .review .front.by-meaning { font-size: 1.375rem; }
 .review .front button.listen { width: 4rem; height: 4rem; }
 .review .front button.listen svg { width: 2rem; height: 2rem; }
 .review .answer { display: grid; justify-items: center; gap: 0.125rem; }
 .review .answer .meaning { font-size: 1.0625rem; }
+.review .seen-in { margin-top: 0.375rem; text-align: center; }
+.seen-in mark { color: var(--seal); background: none; }
 .review .controls { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 .review button.close { padding: 0.25rem 0.75rem; color: var(--muted); font-size: 0.8125rem; border: 0; }
 .review .done { font-size: 1.125rem; }
+.saved .find { margin-top: 0.5rem; }
+.saved .find input { box-sizing: border-box; width: 100%; padding: 0.5rem 0.75rem; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.saved .find .empty { margin: 0.375rem 0 0; }
+.saved li[hidden] { display: none; }
 .saved .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .saved ul { margin: 0.375rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .saved li {
@@ -166,10 +177,16 @@ textarea {
 }
 .saved button.word { padding: 0.25rem 0; font-size: 1.125rem; font-weight: 400; text-align: left; border: 0; }
 .saved button.word:hover { color: var(--seal); }
-.saved .romaji { font-size: 0.875rem; }
+.saved .romaji { font-size: 0.875rem; overflow-wrap: anywhere; }
 .saved .meaning { overflow: hidden; font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
 .saved button.remove { padding: 0.125rem 0.5rem; color: var(--muted); border: 0; }
 .saved button.remove:hover { color: var(--seal); }
+/* On a phone 待ち合わせる and its romaji would leave the meaning no room: it goes below them. */
+@media (max-width: 30rem) {
+  .saved li { grid-template-columns: auto 1fr auto; gap: 0 0.75rem; }
+  .saved .meaning { grid-row: 2; grid-column: 1 / 3; }
+  .saved button.remove { grid-row: 1 / 3; grid-column: 3; padding: 0.625rem 0.875rem; }
+}
 .sentence { padding: 1rem 0 1.25rem; }
 
 /* Drawing a kanji to find it: what it may be on top, the paper below. */
@@ -284,13 +301,17 @@ h2 { font-size: 1.75rem; font-weight: 500; line-height: 1.3; }
 .word button.save[aria-pressed="true"] svg { fill: currentColor; }
 .line { justify-content: space-between; align-items: flex-start; }
 .tools { display: flex; gap: 0.375rem; flex: none; padding-top: 0.25rem; }
+/* The buttons go under a sentence that they would leave too little room. */
+.sentence .line { flex-wrap: wrap; }
+.sentence .line .original { flex: 1 1 10rem; }
+.sentence .line .tools { flex: 0 1 auto; flex-wrap: wrap; }
 button.toggle { padding: 0.25rem 0.625rem; font-size: 0.75rem; color: var(--muted); border-radius: 999px; }
 button.toggle[aria-pressed="true"] { color: var(--seal); border-color: var(--seal); }
 
 /* Readings over kanji. Hidden ones keep their space so the text does not jump. */
 ruby { ruby-position: over; }
 rt { font-size: 0.5em; color: var(--muted); font-family: system-ui, sans-serif; letter-spacing: 0; }
-.no-furigana rt { visibility: hidden; }
+.no-furigana rt, .only-new ruby.known rt { visibility: hidden; }
 
 /* A word of the sentence and its card point at each other. */
 .original .w { border-radius: 3px; cursor: pointer; transition: background-color 0.15s; }
@@ -300,6 +321,12 @@ article.lit { border-color: var(--seal); }
 .phrase:hover { border-color: var(--seal); }
 @keyframes flash { from { box-shadow: 0 0 0 3px var(--seal); } to { box-shadow: 0 0 0 3px transparent; } }
 
+/* Words that mean something of their own together. */
+.expressions { margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.expressions li { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 0.75rem; padding: 0.375rem 0; border-top: 1px solid var(--line); }
+.expressions .written { font-size: 1.25rem; line-height: 1.8; }
+.expressions .meaning { grid-column: 1; font-size: 0.875rem; }
+.expressions .tools { grid-area: 1 / 2 / 3 / 3; }
 /* The sentence cut into phrases, each with its role underneath. */
 .phrases { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
 .phrase {
@@ -311,6 +338,13 @@ article.lit { border-color: var(--seal); }
 }
 .phrase .text { font-size: 1rem; }
 .phrase .role { color: var(--seal); font-size: 0.6875rem; white-space: nowrap; }
+/* Grammar of several words, folded away under the phrases. */
+.patterns { margin-top: 0.75rem; }
+.patterns summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.patterns ul { margin: 0.375rem 0 0; padding: 0; list-style: none; }
+.patterns li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; padding: 0.375rem 0; border-top: 1px solid var(--line); }
+.patterns .pattern { color: var(--seal); }
+.patterns .meaning { flex-basis: 100%; font-size: 0.875rem; }
 
 /* How the numbers of the sentence are read: the number, its kana, and below them romaji and meaning. */
 .numbers { margin: 0.75rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
@@ -346,14 +380,16 @@ article.lit { border-color: var(--seal); }
 }
 /* Putting the particles back: whatever would give them away is out of sight meanwhile. */
 .sentence > .tools { margin-top: 0.5rem; }
-.practising > :not(.practice, .translation, .tools), .passage:has(.practising) > .cards { display: none; }
-.practice { display: grid; justify-items: start; gap: 0.5rem; margin-top: 0.75rem; }
+.practising > :not(.practice, .translation, .tools), .passage:has(.practising) > :is(.cards, .save-all) { display: none; }
+.practice { display: grid; justify-items: start; gap: 0.5rem; margin-top: 0.75rem; outline: none; }
 .practice .text { font-size: 1.375rem; line-height: 1.8; white-space: pre-wrap; }
 .practice .gap { color: var(--seal); }
 .practice .gap.now { background: color-mix(in srgb, var(--seal) 18%, transparent); border-radius: 3px; }
 .practice .choices { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .practice .choices button { min-width: 3.5rem; font-size: 1.125rem; }
 .practice .choices button:disabled { text-decoration: line-through; }
+.practice .placed { min-height: 2.75rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+.practice.order button:disabled { text-decoration: none; opacity: 1; }
 .practice [role="status"] { min-height: 1.55em; color: var(--muted); font-size: 0.875rem; }
 button.listen {
   display: inline-grid;
@@ -378,6 +414,14 @@ button.listen:hover { color: var(--seal); border-color: var(--seal); }
 .kanji { color: var(--kanji); }
 .hiragana { color: var(--hiragana); }
 .katakana { color: var(--katakana); }
+/* Every meaning of what is written, word by word, on an opened card. */
+.meanings { margin: 0 0.75rem 0.75rem; cursor: default; }
+.meanings summary { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.meanings .entry { padding: 0.5rem 0; }
+.meanings .entry + .entry { border-top: 1px solid var(--line); }
+.meanings .word { font-size: 1.125rem; }
+.meanings .kana { margin-left: 0.5rem; color: var(--hiragana); }
+.meanings ol { margin: 0.25rem 0 0; padding-left: 1.25rem; font-size: 0.9375rem; }
 .empty, .grammar { color: var(--muted); font-size: 0.8125rem; }
 .grammar { color: var(--seal); }
 /* A card with kanji opens to the whole row and lists its characters. */
@@ -436,7 +480,10 @@ svg.strokes { display: block; width: 100%; height: 100%; }
 }
 .parts .meaning { font-weight: 500; }
 .parts .readings { color: var(--muted); font-size: 0.875rem; }
+.parts .known-toggle { align-self: start; margin-left: auto; font-size: 0.75rem; }
+.parts button.listen + .known-toggle { margin-left: 0; }
 .parts .okurigana { opacity: 0.55; }
+.forms.pair td { padding-top: 0.5rem; }
 .parts .strokes { color: var(--muted); font-size: 0.75rem; }
 /* Writing by hand: a square of practice paper under the character. */
 .parts li:has(.writing) { flex-wrap: wrap; }

@@ -1,10 +1,13 @@
 // The whole sentence: furigana, romaji, the script mix and the translation.
+import { patternList } from "./patterns";
 import { action, element, listenButton, withReadings } from "./dom";
 import { groupByScript } from "./group";
 import { numberList } from "./number-list";
 import { phrases } from "./phrases";
+import { copyButton } from "./copy-readings";
 import type { Speak } from "./speech";
 import type { Translate } from "./translator";
+import { orderButton } from "./order-practice";
 import type { Word } from "./words";
 import { particleButton } from "./particle-practice";
 
@@ -81,17 +84,22 @@ export function sentence(text: string, words: Word[], tools: SentenceTools): HTM
   const buttons = element("div", "", "tools");
   if (tools.speak) buttons.append(listenButton(tools.speak, text.trim(), "Listen to the sentence"));
   buttons.append(tools.furiganaToggle());
+  if (/\p{Script=Han}/u.test(text)) buttons.append(copyButton(text.trim(), words));
   line.append(buttons);
   node.append(line, element("p", romaji, "romaji"), structure(words));
   const numbers = numberList(text, tools.speak);
   if (numbers) node.append(numbers);
   const mix = scriptMix(text);
   if (mix) node.append(mix);
+  const patterns = patternList(words);
+  if (patterns) node.querySelector(".phrases")!.after(patterns);
   if (tools.translation) node.append(tools.translation);
-  const particles = particleButton(text.trim(), words, node);
-  if (particles) {
+  const practices = [particleButton(text.trim(), words, node), orderButton(words, node)].filter((button) => button !== undefined);
+  if (practices.length > 0) {
     const row = element("div", "", "tools");
-    row.append(particles);
+    row.append(...practices);
+    // One at a time: opening one closes the other.
+    row.addEventListener("click", ({ target }) => practices.find((b) => b !== target && b.getAttribute("aria-pressed") === "true")?.click(), true);
     node.append(row);
   }
   return node;
