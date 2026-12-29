@@ -65,6 +65,28 @@ describe("a number and its counter", () => {
     expect(readings("03-1234-5678")).toContain("1234 1234");
   });
 
+  test.each([
+    ["1軒", ["1軒 イッケン"]],
+    ["3軒目", ["3軒目 サンゲンメ"]],
+    ["10件", ["10件 ジュッケン"]],
+    ["1着", ["1着 イッチャク"]],
+    ["1曲歌う", ["1曲 イッキョク", "歌う ウタウ"]],
+    ["1週目", ["1週目 イッシュウメ"]],
+    ["1週間", ["1週間 イッシュウカン"]],
+    ["第1章", ["第1章 ダイイッショウ"]],
+    ["第8課", ["第8課 ダイハッカ"]],
+    ["1種類", ["1種類 イッシュルイ"]],
+    ["6か所", ["6か所 ロッカショ"]],
+    ["1ヶ国", ["1ヶ国 イッカコク"]],
+  ])("shorten the number before a counter that asks for it: %s", (text, expected) => {
+    expect(readings(text)).toEqual(expected);
+  });
+
+  test("say 4 as よ before 年生", () => {
+    expect(readings("4年生")).toEqual(["4 ヨ", "年生 ネンセイ"]);
+    expect(readings("四年生")).toEqual(["四 ヨ", "年生 ネンセイ"]);
+  });
+
   test("say when something is", () => {
     expect(split("三日")[0]!.detail).toBe("副詞可能");
     expect(split("三本")[0]!.detail).toBe("数");
