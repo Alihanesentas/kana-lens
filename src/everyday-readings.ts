@@ -19,6 +19,12 @@ const READINGS: Record<string, string> = {
 const NAN_BEFORE = /^(?!ニ)[タテトダデドナノ]/;
 // Counted with 何, whose sound the splitter does not know.
 const NAN_WITH: Record<string, string> = { 曜日: "ヨウビ", 月: "ガツ" };
+// Counters whose start changes after 何, as it does in さんぼん and よんぷん. 何階 is said both ways.
+const AFTER_NAN: Record<string, string> = { 本: "ボン", 杯: "バイ", 匹: "ビキ", 百: "ビャク", 千: "ゼン", 分: "プン" };
+// Counters the splitter reads ナニ before.
+const COUNTED = /^(名|種類)$/;
+// 何分 is one word to the splitter: how many minutes, unless it begs a favour (何分よろしく, 何分にも).
+const PLEASE = /^(よろしく|宜しく|にも)/;
 // Words that are read their own way only after these.
 const AFTER: Record<string, [RegExp, string]> = {
   間: [/^の$/, "アイダ"],
@@ -39,8 +45,12 @@ function readingOf(tokens: Token[], i: number): string | undefined {
   const token = tokens[i]!;
   const [before, after] = [tokens[i - 1], tokens[i + 1]];
   const { surface_form: surface, pos } = token;
-  if (surface === "何" && after && (NAN_BEFORE.test(after.reading ?? "") || NAN_WITH[after.surface_form])) return "ナン";
-  if (before?.surface_form === "何" && NAN_WITH[surface]) return NAN_WITH[surface];
+  if (surface === "何" && after) {
+    const next = after.surface_form;
+    if (NAN_BEFORE.test(after.reading ?? "") || NAN_WITH[next] || AFTER_NAN[next] || COUNTED.test(next)) return "ナン";
+  }
+  if (before?.surface_form === "何" && (NAN_WITH[surface] ?? AFTER_NAN[surface])) return NAN_WITH[surface] ?? AFTER_NAN[surface];
+  if (surface === "何分" && !PLEASE.test((after?.surface_form ?? "") + (tokens[i + 2]?.surface_form ?? ""))) return "ナンプン";
   if (surface === "中" && before) {
     const led = (tokens[i - 2]?.surface_form ?? "") + before.surface_form;
     if (ALL_OF_ONE.test(led) || ALL_THROUGH.test(before.surface_form)) return "ジュウ";
