@@ -27,6 +27,9 @@ const AFTER: Record<string, [RegExp, string]> = {
   月: [/^先々$/, "ゲツ"],
 };
 
+// What somebody suffers or is given, which 被る is こうむる with.
+const RECEIVED = /(害|損失|損|不利益|影響|打撃|痛手|迷惑|恩恵|恩|傷)$/;
+
 // 中 is じゅう when it means all through or all over: 一日中, 日本中.
 const ALL_THROUGH = /^(今日|明日|今週|今月|今年|年|世界|日本|国|町|街|村|家|部屋|体|身体|学校)$/;
 const HALF_DAY = /^午[前後]$/;
@@ -51,8 +54,11 @@ function readingOf(tokens: Token[], i: number): string | undefined {
   if (surface === "先々" && /^[週月]$/.test(after?.surface_form ?? "")) return "センセン";
   // 食事の後, 食べた後 and この後 are said with あと; 5年後 and その後 keep ゴ.
   if (surface === "後" && token.reading === "ノチ" && /^([のただ]|この|あの)$/.test(before?.surface_form ?? "")) return "アト";
-  // 被る is to wear, in all its forms.
-  if (token.basic_form === "被る") return token.reading?.replace(/^コウム/, "カブ");
+  // 被る is to wear, in all its forms, but damage and favours are received: 損害を被る is こうむる.
+  if (token.basic_form === "被る") {
+    const received = before?.surface_form === "を" && RECEIVED.test(tokens[i - 2]?.surface_form ?? "");
+    return token.reading?.replace(/^(コウム|カブ)/, received ? "コウム" : "カブ");
+  }
   // 預け and 授け keep the ヅ of old spelling.
   if (/^[預授]け/.test(surface)) return token.reading?.replace("ヅ", "ズ");
   return READINGS[surface];
