@@ -25,9 +25,12 @@ const isSavedWord = (value: unknown): value is SavedWord => {
 
 // Words the reader chose to keep, stored on the device, newest first.
 export function savedWords(store: Store) {
+  // What the store held when it was last read or written here.
+  let seen: string | null = null;
   function read(): SavedWord[] {
     try {
-      const saved: unknown = JSON.parse(store.getItem(KEY) ?? "[]");
+      seen = store.getItem(KEY);
+      const saved: unknown = JSON.parse(seen ?? "[]");
       return Array.isArray(saved) ? saved.filter(isSavedWord) : [];
     } catch {
       // A broken entry is replaced by the next word saved.
@@ -36,13 +39,25 @@ export function savedWords(store: Store) {
   }
   let words = read();
   let kept = true;
+  // Before a change: another tab may have changed the list since, and writing the one kept here would undo that.
+  // A store that refuses to write still holds what was seen, and the list here goes on.
+  function catchUp() {
+    try {
+      const stored = store.getItem(KEY);
+      if (stored !== null && stored !== seen) words = read();
+    } catch {
+      // The list still works until the page closes.
+    }
+  }
   // Told of every change, and of the word when one was just saved or taken off.
   const listeners: ((added?: SavedWord, removed?: Removed) => void)[] = [];
 
   function write(next: SavedWord[], added?: SavedWord, removed?: Removed) {
     words = next;
     try {
-      store.setItem(KEY, JSON.stringify(words));
+      const list = JSON.stringify(words);
+      store.setItem(KEY, list);
+      seen = list;
       kept = true;
     } catch (error) {
       // Private browsing can refuse to store; the list still works until the page closes.
@@ -53,6 +68,7 @@ export function savedWords(store: Store) {
   }
 
   function remove(surface: string): Removed | undefined {
+    catchUp();
     const at = words.findIndex((w) => w.surface === surface);
     if (at < 0) return undefined;
     const removed = { word: words[at]!, at };
@@ -66,11 +82,15 @@ export function savedWords(store: Store) {
     // Whether the last change was stored, and will be here the next time.
     kept: () => kept,
     toggle(word: SavedWord) {
-      if (words.some((w) => w.surface === word.surface)) remove(word.surface);
-      else write([word, ...words], word);
+      // Whether to save or remove it goes by what the page shows.
+      if (words.some((w) => w.surface === word.surface)) return void remove(word.surface);
+      catchUp();
+      const others = words.filter((w) => w.surface !== word.surface);
+      write([words.find((w) => w.surface === word.surface) ?? word, ...others], word);
     },
     // Takes back a removal, with what was learned of the word.
     putBack({ word, at }: Removed) {
+      catchUp();
       if (!words.some((w) => w.surface === word.surface)) write([...words.slice(0, at), word, ...words.slice(at)]);
     },
     // Reads the list again after another tab has changed it.
@@ -80,6 +100,7 @@ export function savedWords(store: Store) {
     },
     // Several at once, before the older ones; a word already here is left as it is. Gives how many were added.
     addAll(list: SavedWord[]): number {
+      catchUp();
       const missing = list.filter((word) => !words.some((w) => w.surface === word.surface));
       if (missing.length > 0) write([...missing, ...words]);
       return missing.length;
@@ -94,6 +115,7 @@ export function savedWords(store: Store) {
     },
     // A known word waits longer each time; a missed one starts over and is due at once.
     answer(surface: string, knew: boolean, now = Date.now()) {
+      catchUp();
       write(
         words.map((w) => {
           if (w.surface !== surface) return w;
@@ -105,6 +127,7 @@ export function savedWords(store: Store) {
     // Words from a backup are added after the others; a word already here keeps its own progress.
     // Gives how many were added.
     restore(list: unknown[]): number {
+      catchUp();
       const known = new Set(words.map((w) => w.surface));
       const missing: SavedWord[] = [];
       for (const word of list.filter(isSavedWord)) {
