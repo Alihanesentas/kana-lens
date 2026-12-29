@@ -3,7 +3,7 @@ import DictionaryLoader from "kuromoji/src/loader/DictionaryLoader";
 import KuromojiTokenizer, { type SplitterParts } from "kuromoji/src/Tokenizer";
 import type { Entry } from "./dictionary";
 import type { ReadFile } from "./dictionary-file";
-import { everydayReadings } from "./everyday-readings";
+import { comeForms, everydayReadings } from "./everyday-readings";
 import { grammarNote } from "./grammar";
 import { joinCounted } from "./how-many";
 import { asWritten, offerKana } from "./kana-sentences";
@@ -38,7 +38,7 @@ function toWord(token: Token): Word {
 // A verb or adjective cut after a small tsu (行っ + た) is one spoken word.
 function joinCutWords(tokens: Token[]): Token[] {
   const joined: Token[] = [];
-  for (const raw of everydayReadings(tokens)) {
+  for (const raw of everydayReadings(comeForms(tokens))) {
     const note = grammarNote(raw);
     const token: Token = { ...raw, notes: note ? [note] : [] };
     const last = joined.at(-1);

@@ -63,6 +63,8 @@ function placed(text: string, tokens: kuromoji.IpadicFeatures[]): Placed[] {
 // said digit by digit.
 function plainNumber({ token, start, end }: Placed, text: string): NumberToken {
   const digits = token.surface_form.normalize("NFKC");
+  // 年生 is a word of its own to the splitter: 4年生 is よねんせい, as 4年 is よねん.
+  if (/^[4四]$/.test(digits) && text.startsWith("年生", end)) return { ...token, reading: "ヨ", pronunciation: "ヨ" };
   const around = [text[start - 1] ?? "", text[end] ?? ""];
   if (!/^(0|[1-9]\d{0,7})$/.test(digits) || around.some((char) => /[-‐−ー.,:/]/.test(char))) return token;
   const reading = toKatakana(readNumber(Number(digits)));

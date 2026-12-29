@@ -32,6 +32,18 @@ describe("words the word splitter reads in a way hardly anyone says them", () =>
     ["行き先", "イキサキ"],
     ["過ぎる", "スギル"],
     ["割る", "ワル"],
+    ["帽子を被って", "ボウシ ヲ カブッテ"],
+    ["帽子を被ります", "ボウシ ヲ カブリ マス"],
+    ["大きな損害を被った", "オオキナ ソンガイ ヲ コウムッタ"],
+    ["被害を被る", "ヒガイ ヲ コウムル"],
+    ["恩恵を被ります", "オンケイ ヲ コウムリ マス"],
+    ["先々週", "センセン シュウ"],
+    ["先々月", "センセン ゲツ"],
+    ["食事の後に飲む", "ショクジ ノ アト ニ ノム"],
+    ["食べた後", "タベ タ アト"],
+    ["この後", "コノ アト"],
+    ["5年後", "ゴネン ゴ"],
+    ["その後", "ソノゴ"],
     ["破れる", "ヤブレル"],
     ["荷物を預ける", "ニモツ ヲ アズケル"],
     ["預けました", "アズケ マシ タ"],
@@ -48,6 +60,25 @@ describe("words the word splitter reads in a way hardly anyone says them", () =>
     expect(readings("他人")).toBe("タニン");
     expect(readings("他社")).toBe("タシャ");
     expect(readings("日本語")).toBe("ニホンゴ");
+  });
+});
+
+describe("来られる", () => {
+  test.each([
+    ["明日来られますか", ["来 コ 来る", "られ ラレ られる"]],
+    ["先生が来られる", ["来 コ 来る", "られる ラレル られる"]],
+    ["来られて嬉しい", ["来 コ 来る", "られ ラレ られる"]],
+    ["来られない", ["来 コ 来る", "られ ラレ られる"]],
+  ])("is 来る and られる in %s", (text, expected) => {
+    const words = split(text);
+    const at = words.findIndex((w) => w.surface.startsWith("来"));
+    expect(words.slice(at, at + 2).map((w) => `${w.surface} ${w.reading} ${w.base}`)).toEqual(expected);
+    expect(words.map((w) => w.surface).join("")).toBe(text);
+    expect(words[at]!.conjugation).toBe("カ変・来ル");
+  });
+
+  test("leaves the る of another verb alone", () => {
+    expect(readings("雨に降られる")).toBe("アメ ニ フラ レル");
   });
 });
 
@@ -76,6 +107,33 @@ describe("何", () => {
   });
 });
 
+describe("things counted with 何", () => {
+  test.each([
+    ["鉛筆が何本ありますか", "エンピツ ガ ナンボン アリ マス カ"],
+    ["何杯", "ナンバイ"],
+    ["何匹", "ナンビキ"],
+    ["何百人", "ナン ビャク ニン"],
+    ["何千円", "ナン ゼン エン"],
+    ["何分待つ", "ナンプン マツ"],
+    ["何時何分", "ナンジ ナンプン"],
+    ["何枚", "ナンマイ"],
+    ["何名様ですか", "ナン メイ サマ デス カ"],
+    ["何種類", "ナン シュルイ"],
+  ])("%s", (text, reading) => {
+    expect(readings(text)).toBe(reading);
+  });
+
+  test.each([
+    ["何回", "ナンカイ"],
+    ["何人", "ナンニン"],
+    ["数本", "スウ ホン"],
+    ["数分", "スウ フン"],
+    ["何分よろしくお願いします", "ナニブン ヨロシク オネガイ シ マス"],
+  ])("%s keeps its sound", (text, reading) => {
+    expect(readings(text)).toBe(reading);
+  });
+});
+
 describe("中 after a time or a place", () => {
   test.each([
     ["一日中", "ジュウ"],
@@ -96,5 +154,34 @@ describe("中 after a time or a place", () => {
 
   test("is なか on its own", () => {
     expect(readings("家の中")).toBe("イエ ノ ナカ");
+  });
+});
+
+describe("a day of the week given by its first kanji", () => {
+  const days = (text: string) => split(text).filter((w) => /^[月火水木金土日祝]$/.test(w.surface)).map((w) => w.reading).join(" ");
+
+  test.each([
+    ["12月24日(木)", "モク"],
+    ["12/24（木）18:00", "モク"],
+    ["1月9日(金)", "キン"],
+    ["毎週(月)", "ゲツ"],
+    ["営業時間 月〜金 10:00〜18:00", "ゲツ キン"],
+    ["月-金 9時", "ゲツ キン"],
+    ["月・水・金", "ゲツ スイ キン"],
+    ["毎週火、木", "カ モク"],
+    ["土・日・祝", "ド ニチ シュク"],
+    ["1月12日(月・祝)", "ゲツ シュク"],
+  ])("%s", (text, reading) => {
+    expect(days(text)).toBe(reading);
+  });
+
+  test.each([
+    ["月がきれい", "ツキ"],
+    ["水・お湯", "ミズ"],
+    ["いす(木)", "キ"],
+    ["木と水", "キ ミズ"],
+    ["お金と金", "カネ"],
+  ])("is not made out of %s", (text, reading) => {
+    expect(days(text)).toBe(reading);
   });
 });

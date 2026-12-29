@@ -101,6 +101,16 @@ const COUNTERS: Record<string, Counter> = {
   時間: { reading: "じかん", last: CLOCK, one: "hour" },
   日: { reading: "にち", whole: daysCounted, one: "day" },
   日間: { reading: "にちかん", whole: Object.fromEntries(Object.entries(daysCounted).map(([n, said]) => [n, said + "かん"])), one: "day" },
+  週: { reading: "しゅう", sound: "s", one: "week" },
+  軒: { reading: "けん", sound: "k", three: "げ", one: "house or shop", many: "houses or shops" },
+  件: { reading: "けん", sound: "k", one: "case or item", many: "cases or items" },
+  着: { reading: "ちゃく", sound: "s", one: "piece of clothing, or place in a race", many: "pieces of clothing, or places in a race" },
+  曲: { reading: "きょく", sound: "k", one: "piece of music", many: "pieces of music" },
+  種類: { reading: "しゅるい", sound: "s", one: "kind" },
+  章: { reading: "しょう", sound: "s", one: "chapter" },
+  課: { reading: "か", sound: "k", one: "lesson" },
+  か所: { reading: "かしょ", sound: "k", one: "place" },
+  か国: { reading: "かこく", sound: "k", one: "country", many: "countries" },
   週間: { reading: "しゅうかん", sound: "s", one: "week" },
   か月: { reading: "かげつ", sound: "k", one: "month" },
   か月間: { reading: "かげつかん", sound: "k", one: "month" },
@@ -302,9 +312,10 @@ const measure: Find = (text) => {
   return { length: whole.length, reading: short + reading, meaning: `${shown} ${name}${ending}` };
 };
 
-const MONTH_COUNTER = /^[かカヵケヶ]月/;
+// か月, か所 and か国 are written with any of these.
+const KA = "[かカヵケヶ]";
 const names = Object.keys(COUNTERS).sort((a, b) => b.length - a.length);
-const COUNTED = new RegExp(`^(第|地下)?(${NUMBER})\\s?(${names.map((n) => n.replace("か月", "[かカヵケヶ]月")).join("|")})(半)?(目)?`);
+const COUNTED = new RegExp(`^(第|地下)?(${NUMBER})\\s?(${names.map((n) => n.replace(/^か/, KA)).join("|")})(半)?(目)?`);
 
 const counted: Find = (text, cut) => {
   const found = COUNTED.exec(text);
@@ -315,7 +326,7 @@ const counted: Find = (text, cut) => {
   let nth: string | undefined = found[5];
   const n = valueOf(written!);
   if (n === undefined) return undefined;
-  const counter = COUNTERS[name!.replace(MONTH_COUNTER, "か月")]!;
+  const counter = COUNTERS[name!.replace(new RegExp(`^${KA}`), "か")]!;
   if (hasKanji(written!)) {
     // 二三日 is two or three days, not 23.
     if (written!.length === 2 && KANJI_DIGITS.indexOf(written![1]!) === KANJI_DIGITS.indexOf(written![0]!) + 1) return undefined;
