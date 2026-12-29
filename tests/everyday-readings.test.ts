@@ -32,6 +32,18 @@ describe("words the word splitter reads in a way hardly anyone says them", () =>
     ["行き先", "イキサキ"],
     ["過ぎる", "スギル"],
     ["割る", "ワル"],
+    ["帽子を被って", "ボウシ ヲ カブッテ"],
+    ["帽子を被ります", "ボウシ ヲ カブリ マス"],
+    ["大きな損害を被った", "オオキナ ソンガイ ヲ コウムッタ"],
+    ["被害を被る", "ヒガイ ヲ コウムル"],
+    ["恩恵を被ります", "オンケイ ヲ コウムリ マス"],
+    ["先々週", "センセン シュウ"],
+    ["先々月", "センセン ゲツ"],
+    ["食事の後に飲む", "ショクジ ノ アト ニ ノム"],
+    ["食べた後", "タベ タ アト"],
+    ["この後", "コノ アト"],
+    ["5年後", "ゴネン ゴ"],
+    ["その後", "ソノゴ"],
     ["破れる", "ヤブレル"],
     ["荷物を預ける", "ニモツ ヲ アズケル"],
     ["預けました", "アズケ マシ タ"],
@@ -48,6 +60,25 @@ describe("words the word splitter reads in a way hardly anyone says them", () =>
     expect(readings("他人")).toBe("タニン");
     expect(readings("他社")).toBe("タシャ");
     expect(readings("日本語")).toBe("ニホンゴ");
+  });
+});
+
+describe("来られる", () => {
+  test.each([
+    ["明日来られますか", ["来 コ 来る", "られ ラレ られる"]],
+    ["先生が来られる", ["来 コ 来る", "られる ラレル られる"]],
+    ["来られて嬉しい", ["来 コ 来る", "られ ラレ られる"]],
+    ["来られない", ["来 コ 来る", "られ ラレ られる"]],
+  ])("is 来る and られる in %s", (text, expected) => {
+    const words = split(text);
+    const at = words.findIndex((w) => w.surface.startsWith("来"));
+    expect(words.slice(at, at + 2).map((w) => `${w.surface} ${w.reading} ${w.base}`)).toEqual(expected);
+    expect(words.map((w) => w.surface).join("")).toBe(text);
+    expect(words[at]!.conjugation).toBe("カ変・来ル");
+  });
+
+  test("leaves the る of another verb alone", () => {
+    expect(readings("雨に降られる")).toBe("アメ ニ フラ レル");
   });
 });
 
