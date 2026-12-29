@@ -22,14 +22,22 @@ const named = (forms: string[]): Form[] => forms.map((form, i) => ({ label: LABE
 // The te-form is the past form with た/だ turned into て/で.
 const teOf = (past: string) => past.slice(0, -1) + (past.endsWith("だ") ? "で" : "て");
 
-// Alone, without a sentence around them, the tokenizer takes these for godan verbs (すります for する).
-const ALONE: Record<string, string> = { する: "サ変・スル", くる: "カ変・クル", いる: "一段" };
+// Alone, without a sentence around them, the tokenizer takes these for verbs of another kind (すります for
+// する, おっしゃります for おっしゃる).
+const ALONE: Record<string, string> = {
+  する: "サ変・スル", くる: "カ変・クル", いる: "一段", ゆく: "五段・カ行促音便ユク",
+  おっしゃる: "五段・ラ行特殊", 仰る: "五段・ラ行特殊", 問う: "五段・ワ行ウ音便", 請う: "五段・ワ行ウ音便",
+};
+export const typeAlone = (base: string, given: string): string => ALONE[base] ?? given;
+
+// ある has no negative of its own, whichever way it is written.
+export const isAru = (base: string): boolean => /^[あ有在]る$/.test(base);
 
 // With one kanji before it, する takes さ before ない unless the kanji's sound ends in つ or ん: 愛さない, 達しない.
 const SA = /^(愛|あい|属|適|課|科|訳|略|託|解|有|擁|辞|服|称)する$/;
 
 function verb(base: string, given: string): string[] | undefined {
-  const type = ALONE[base] ?? given;
+  const type = typeAlone(base, given);
   // くれる has a type of its own, 一段・クレル, for its command form only.
   if (type.startsWith("一段")) {
     const stem = base.slice(0, -1);
@@ -63,7 +71,7 @@ function verb(base: string, given: string): string[] | undefined {
   // Honorific verbs such as くださる take い before ます.
   if (type === "五段・ラ行特殊") i = "い";
   const pastForm = stem + past;
-  const negative = base === "ある" ? "ない" : stem + a + "ない";
+  const negative = isAru(base) ? "ない" : stem + a + "ない";
   return [base, stem + i + "ます", negative, pastForm, teOf(pastForm)];
 }
 

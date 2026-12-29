@@ -53,6 +53,18 @@ describe("more forms of verbs", () => {
     expect(moreFormsOf("いる", "五段・ラ行", "動詞", "to be")).toBeUndefined();
   });
 
+  test("of おっしゃる, 問う and ゆく standing alone, which it also takes for other verbs", () => {
+    expect(forms("おっしゃる", "五段・ラ行")).toMatchObject({ "polite past": "おっしゃいました", "command": "おっしゃい" });
+    expect(forms("問う", "五段・ワ行促音便")).toMatchObject({ "please do": "問うてください", "if, when": "問うたら" });
+    expect(forms("ゆく", "五段・カ行イ音便")["if, when"]).toBe("いったら");
+  });
+
+  test.each(["有る", "在る"])("of %s as those of ある", (base) => {
+    const found = forms(base, "五段・ラ行");
+    expect(found["past negative"]).toBe("なかった");
+    expect(Object.keys(found)).toEqual(Object.keys(forms("ある", "五段・ラ行")));
+  });
+
   test.each([
     ["やってくる", "カ変・クル", "やってきました", "やってこなかった", "やってこられる", "やってこい", "やってくるな"],
     ["やって来る", "カ変・来ル", "やって来ました", "やって来なかった", "やって来られる", "やって来い", "やって来るな"],
@@ -117,6 +129,19 @@ describe("more forms of adjectives", () => {
   test("of いい and ない, which are irregular", () => {
     expect(forms("いい", "形容詞・イイ", "形容詞")).toMatchObject({ "adverb": "よく", "looks": "よさそう", "if": "よければ" });
     expect(forms("ない", "形容詞・アウオ段", "形容詞")).toMatchObject({ "looks": "なさそう", "too": "なさすぎる" });
+  });
+});
+
+describe("that it looks good, or looks to be missing", () => {
+  test.each([
+    ["よい", "よさそう"], ["良い", "良さそう"], ["気持ちよい", "気持ちよさそう"], ["心地よい", "心地よさそう"], ["仲良い", "仲良さそう"],
+    ["無い", "無さそう"], ["つよい", "つよそう"], ["少ない", "少なそう"],
+  ])("%s: %s", (base, looks) => {
+    expect(forms(base, "形容詞・アウオ段", "形容詞")["looks"]).toBe(looks);
+  });
+
+  test("無い is 無さすぎる, as ない is なさすぎる", () => {
+    expect(forms("無い", "形容詞・アウオ段", "形容詞")["too"]).toBe("無さすぎる");
   });
 });
 
