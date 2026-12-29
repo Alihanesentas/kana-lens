@@ -156,3 +156,32 @@ describe("中 after a time or a place", () => {
     expect(readings("家の中")).toBe("イエ ノ ナカ");
   });
 });
+
+describe("a day of the week given by its first kanji", () => {
+  const days = (text: string) => split(text).filter((w) => /^[月火水木金土日祝]$/.test(w.surface)).map((w) => w.reading).join(" ");
+
+  test.each([
+    ["12月24日(木)", "モク"],
+    ["12/24（木）18:00", "モク"],
+    ["1月9日(金)", "キン"],
+    ["毎週(月)", "ゲツ"],
+    ["営業時間 月〜金 10:00〜18:00", "ゲツ キン"],
+    ["月-金 9時", "ゲツ キン"],
+    ["月・水・金", "ゲツ スイ キン"],
+    ["毎週火、木", "カ モク"],
+    ["土・日・祝", "ド ニチ シュク"],
+    ["1月12日(月・祝)", "ゲツ シュク"],
+  ])("%s", (text, reading) => {
+    expect(days(text)).toBe(reading);
+  });
+
+  test.each([
+    ["月がきれい", "ツキ"],
+    ["水・お湯", "ミズ"],
+    ["いす(木)", "キ"],
+    ["木と水", "キ ミズ"],
+    ["お金と金", "カネ"],
+  ])("is not made out of %s", (text, reading) => {
+    expect(days(text)).toBe(reading);
+  });
+});
